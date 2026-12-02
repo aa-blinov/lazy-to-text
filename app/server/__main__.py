@@ -69,6 +69,23 @@ def _wait_for(done: threading.Event) -> None:
             app.sendEvent_(event)
 
 
+def _enable_fault_trace() -> None:
+    """Print the Python stacks of every thread to stderr when native code crashes.
+
+    A crash in an audio or inference library ends the process with no Python
+    error and no log line. The desktop shell keeps the tail of stderr and writes
+    it down when the engine dies, so with this on the stack of the crash
+    survives the session. Best effort: a stderr that is not a real file
+    (captured in a test) is left alone.
+    """
+    import faulthandler
+
+    try:
+        faulthandler.enable(file=sys.stderr, all_threads=True)
+    except (AttributeError, ValueError, OSError):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     multiprocessing.freeze_support()
 
@@ -109,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     logging.basicConfig(level=logging.INFO, stream=sys.stderr)
+    _enable_fault_trace()
     # The Logs view shows what was just recognised, on purpose; stderr is
     # kept by whoever launched the process, which is a different store.
     for handler in logging.getLogger().handlers:

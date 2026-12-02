@@ -21,6 +21,8 @@ const windows = require('./windows.cjs');
 const { createFileInbox } = require('./fileinbox.cjs');
 const login = require('./login.cjs');
 const look = require('./look.cjs');
+const { createRestartPolicy } = require('./restart-policy.cjs');
+const { formatDeath, appendBounded } = require('./death-record.cjs');
 
 const DEV = env.dev(app);
 // Launched by the login item: the window stays in the tray. Only the first
@@ -268,17 +270,49 @@ function openMain({ hidden = false } = {}) {
   return win;
 }
 
+// A few automatic starts of a dead engine, not a loop: past the limit the
+// dialog is left for the person to answer.
+const restartPolicy = createRestartPolicy();
+const AUTO_RESTART_DELAY_MS = 1500;
+
+/**
+ * Write down how the engine ended, beside its own log: that log stops where the
+ * process stops, and a crash in native code leaves nothing in it.
+ */
+function recordEngineDeath(exit) {
+  try {
+    const file = path.join(path.dirname(logPath()), 'engine-exits.log');
+    appendBounded(file, formatDeath({
+      at: new Date(), code: exit.code, signal: exit.signal, tail: backend ? backend.stderrTail : [],
+    }));
+  } catch {
+    // Writing the record must never be what breaks the handling of a death.
+  }
+}
+
+/** Start a dead engine again by itself, a limited number of times. */
+function scheduleAutoRestart() {
+  if (!restartPolicy.take()) return;
+  const timer = setTimeout(() => {
+    if (phase !== 'dead' || quitPromise) return;
+    restartEngine().catch(() => {});
+  }, AUTO_RESTART_DELAY_MS);
+  if (timer.unref) timer.unref();
+}
+
 /** The runtime process is gone, by any route. */
 function engineDied(info) {
   if (quitPromise || phase !== 'ready') return;
   phase = 'dead';
   lastExit = { code: info.code ?? null, signal: info.signal ?? null };
+  recordEngineDeath(lastExit);
   windows.engineLost();
   windows.broadcast('l2t:backend-exit', lastExit);
   const win = windows.getMain();
   // Hidden to the tray: the user must be able to see what happened, without
   // taking the focus from whatever they are working in.
   if (win && !win.isVisible()) win.showInactive();
+  scheduleAutoRestart();
 }
 
 /**
@@ -649,6 +683,8 @@ listen('l2t:file-ack', (_e, file) => { if (isString(file)) fileInbox.ack(file); 
 handle('l2t:pending-files', () => fileInbox.pending());
 
 handle('l2t:backend:restart', async () => {
+  // The person asked: the automatic starts begin again from none.
+  restartPolicy.reset();
   try {
     return { ok: true, connection: await restartEngine() };
   } catch (err) {

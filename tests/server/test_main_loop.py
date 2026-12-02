@@ -68,3 +68,32 @@ def test_on_macos_the_event_queue_is_served_until_done(monkeypatch):
     assert calls["launched"] is True
     assert calls["polls"] == 3
     assert calls["sent"] == ["event1"], "a dequeued event must be dispatched"
+
+
+def test_the_fault_handler_is_turned_on_for_native_crashes(monkeypatch):
+    """A crash in native code leaves no Python error. With the fault handler on, the
+    stacks go to stderr, where the desktop shell keeps them for the record it writes
+    when the engine dies."""
+    import faulthandler
+
+    from app.server.__main__ import _enable_fault_trace
+
+    seen: dict = {}
+    monkeypatch.setattr(faulthandler, "enable", lambda **kw: seen.update(kw))
+
+    _enable_fault_trace()
+
+    assert seen == {"file": sys.stderr, "all_threads": True}
+
+
+def test_a_stderr_that_is_not_a_real_file_does_not_stop_the_start(monkeypatch):
+    import faulthandler
+
+    from app.server.__main__ import _enable_fault_trace
+
+    def refuse(**_kw):
+        raise ValueError("fileno() is not supported")
+
+    monkeypatch.setattr(faulthandler, "enable", refuse)
+
+    _enable_fault_trace()  # must not raise
