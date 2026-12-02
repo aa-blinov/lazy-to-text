@@ -229,3 +229,47 @@ def test_a_worker_that_reports_an_error_is_unavailable():
 
     with pytest.raises(BackgroundUnavailable):
         runner.transcribe_file("/a.wav")
+
+
+def test_cancel_while_the_worker_is_starting_cancels_the_file_not_falls_back():
+    """The cancel ends the starting worker, and its load then fails. That
+    failure is the cancel, so the file is reported cancelled; reading it as an
+    unavailable worker sent the file on to run in the dictation worker."""
+    started = threading.Event()
+    result = {}
+
+    def factory(**kw):
+        worker = _Worker(**kw)
+        stop = threading.Event()
+
+        def load():
+            started.set()
+            stop.wait(5)
+            raise RuntimeError("Subprocess init failed: Worker pipe closed before init")
+
+        original_abort = worker.abort
+
+        def abort():
+            original_abort()
+            stop.set()
+
+        worker.load = load
+        worker.abort = abort
+        return worker
+
+    runner = BackgroundTranscriber(_main(), factory=factory, idle_seconds=60)
+
+    def run():
+        try:
+            runner.transcribe_file("/a.wav")
+        except BaseException as exc:
+            result["error"] = exc
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    assert started.wait(2), "the worker never began to start"
+
+    assert runner.cancel() is True
+    thread.join(5)
+
+    assert isinstance(result["error"], FileCancelled)

@@ -149,6 +149,13 @@ class BackgroundTranscriber:
                 try:
                     self._prepare(worker)
                 except Exception as exc:
+                    if self._epoch != epoch:
+                        # Cancelled while the worker was still starting: the
+                        # cancel ended its process, which is what made the
+                        # start fail. That is a cancel, not a worker that
+                        # cannot be had, so the file must not fall back to
+                        # the dictation worker and run anyway.
+                        raise FileCancelled("cancelled") from None
                     self.cancel()
                     raise BackgroundUnavailable(f"{type(exc).__name__}: {exc}") from exc
             self._wait_ready(worker, epoch)
