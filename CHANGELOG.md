@@ -7,6 +7,18 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.48 — 2026-12-02
+
+### Added
+
+- A file run shows how far it has got, in percent. The engine reports each
+  stretch of the run: reading the file, finding the speakers (window by window,
+  then voice by voice) and recognising the speech (slice by slice; with the split
+  by speakers, the speech done over the speech there is). The stretches share one
+  bar that never moves back. The window shows the percent beside the stage
+  ("Finding the speakers… 18%") and a progress bar under the file; the bar is
+  indeterminate while the second worker is still starting.
+
 ## 0.2.47 — 2026-12-02
 
 ### Changed
