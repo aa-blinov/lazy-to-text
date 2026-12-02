@@ -19,6 +19,12 @@ log = logging.getLogger(__name__)
 
 _PROGRESS_S = 1.0
 
+#: Files smaller than this run in the dictation worker at once. A second worker
+#: has to build its own copy of the model before it answers, which costs far
+#: more than a short file takes; the second worker is for the long ones that
+#: would otherwise hold the dictation for minutes.
+_BACKGROUND_MIN_BYTES = 8 * 1024 * 1024
+
 #: How many file runs the handler remembers. A run that finishes while no
 #: window is listening (a reload, a reconnect after sleep) is read back from
 #: here with ``files.results``; the oldest run is forgotten first.
@@ -203,14 +209,24 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     _remember(path, run, status="running", started_at=started_at, elapsed=0.0)
     main_state = {"cancelled": False, "in_main": False}
     _main_runs[run] = main_state
+    try:
+        size: Optional[int] = os.path.getsize(path)
+    except OSError:
+        size = None
+
+    runner = _runner(rt, backend)
+    if runner is not None and size is not None and size < _BACKGROUND_MIN_BYTES:
+        runner = None
+    # What the run is doing now, for the window: "starting" while the second
+    # worker comes up, "transcribing" once the file is running.
+    stage = {"value": "starting" if runner is not None else "transcribing"}
 
     def tick() -> None:
         while not done.wait(_PROGRESS_S):
             bus.emit("file.progress", {
                 "path": path, "elapsed": time.monotonic() - started,
+                "stage": stage["value"],
             })
-
-    runner = _runner(rt, backend)
 
     def work() -> Any:
         if runner is not None:
@@ -219,6 +235,7 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
             try:
                 return runner.transcribe_file(
                     path, diarize=diarize, speaker_label=label.strip(), speakers=speakers,
+                    on_stage=lambda value: stage.update(value=value),
                 )
             except BackgroundUnavailable as exc:
                 # The second worker could not be had: the file still gets
@@ -227,6 +244,7 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
                     "The background worker is unavailable (%s); transcribing "
                     "%s in the main one.", exc, os.path.basename(path),
                 )
+        stage["value"] = "transcribing"
         main_state["in_main"] = True
         if diarize:
             return backend.transcribe_file(
@@ -275,19 +293,17 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
             "elapsed": elapsed,
         })
 
-    threading.Thread(target=tick, daemon=True, name="transcribe-file-tick").start()
     def run_and_forget() -> None:
         try:
             run_it()
         finally:
             _main_runs.pop(run, None)
 
+    # The first progress goes out before the run starts, so a run that ends at
+    # once cannot announce its end ahead of its beginning.
+    bus.emit("file.progress", {"path": path, "elapsed": 0.0, "stage": stage["value"]})
+    threading.Thread(target=tick, daemon=True, name="transcribe-file-tick").start()
     threading.Thread(target=run_and_forget, daemon=True, name="transcribe-file").start()
-    bus.emit("file.progress", {"path": path, "elapsed": 0.0})
-    try:
-        size: Optional[int] = os.path.getsize(path)
-    except OSError:
-        size = None
     return {"started": True, "path": path, "size": size}
 
 

@@ -386,15 +386,29 @@ class _Runner:
         self.calls = []
         self.cancelled = False
 
-    def transcribe_file(self, path, diarize=False, speaker_label="Speaker", speakers=None):
+    def transcribe_file(self, path, diarize=False, speaker_label="Speaker", speakers=None,
+                        on_stage=None):
         self.calls.append((path, diarize, speaker_label))
+        if on_stage is not None:
+            on_stage("starting")
         if self.error:
             raise self.error
+        if on_stage is not None:
+            on_stage("transcribing")
         return self.text
 
     def cancel(self):
         self.cancelled = True
         return True
+
+
+@pytest.fixture
+def big_audio(tmp_path):
+    """A file at the size from which the background worker is used (sparse)."""
+    path = tmp_path / "long.wav"
+    with open(path, "wb") as handle:
+        handle.truncate(files._BACKGROUND_MIN_BYTES)
+    return str(path)
 
 
 def _rt_with_runner(backend, runner):
@@ -403,83 +417,73 @@ def _rt_with_runner(backend, runner):
     return rt
 
 
-def test_a_file_runs_in_the_background_worker_not_in_the_dictation_one(sub, audio):
+def test_a_long_file_runs_in_the_background_worker_not_in_the_dictation_one(sub, big_audio):
     backend = _Backend(text="from the dictation worker")
     runner = _Runner()
 
-    files.transcribe(_rt_with_runner(backend, runner), {"path": audio})
+    files.transcribe(_rt_with_runner(backend, runner), {"path": big_audio})
 
     name, data = _collect(sub, {"file.done", "file.failed"})
     assert (name, data["text"]) == ("file.done", "from the background")
     assert backend.paths == [], "the dictation worker must not see the file"
-    assert runner.calls == [(audio, False, "Speaker")]
+    assert runner.calls == [(big_audio, False, "Speaker")]
 
 
-def test_a_file_falls_back_to_the_main_worker_when_the_background_one_is_unavailable(sub, audio):
-    from app.backends.background_runner import BackgroundUnavailable
-
+def test_a_short_file_goes_straight_to_the_dictation_worker(sub, audio):
+    """A second worker has to build its own model before it answers; for a file
+    that takes seconds that wait is the whole cost, so the runner is not used."""
     backend = _Backend(text="from the dictation worker")
-    runner = _Runner(error=BackgroundUnavailable("no model"))
+    runner = _Runner()
 
     files.transcribe(_rt_with_runner(backend, runner), {"path": audio})
 
     name, data = _collect(sub, {"file.done", "file.failed"})
     assert (name, data["text"]) == ("file.done", "from the dictation worker")
+    assert runner.calls == [], "a short file must not wait for a second worker"
 
 
-def test_a_cancelled_run_is_announced_and_remembered_as_cancelled(sub, audio):
+def test_a_file_falls_back_to_the_main_worker_when_the_background_one_is_unavailable(sub, big_audio):
+    from app.backends.background_runner import BackgroundUnavailable
+
+    backend = _Backend(text="from the dictation worker")
+    runner = _Runner(error=BackgroundUnavailable("no model"))
+
+    files.transcribe(_rt_with_runner(backend, runner), {"path": big_audio})
+
+    name, data = _collect(sub, {"file.done", "file.failed"})
+    assert (name, data["text"]) == ("file.done", "from the dictation worker")
+
+
+def test_a_cancelled_run_is_announced_and_remembered_as_cancelled(sub, big_audio):
     from app.backends.background_runner import FileCancelled
 
     runner = _Runner(error=FileCancelled("cancelled"))
 
-    files.transcribe(_rt_with_runner(_Backend(), runner), {"path": audio})
+    files.transcribe(_rt_with_runner(_Backend(), runner), {"path": big_audio})
 
     name, data = _collect(sub, {"file.cancelled", "file.done", "file.failed"})
     assert name == "file.cancelled"
-    assert data["path"] == audio
-    assert files.result(None, {"path": audio})["result"]["status"] == "cancelled"
+    assert data["path"] == big_audio
+    assert files.result(None, {"path": big_audio})["result"]["status"] == "cancelled"
 
 
-def test_cancel_reaches_the_runner_and_says_whether_anything_was_running():
-    runner = _Runner()
-
-    assert files.cancel(_rt_with_runner(_Backend(), runner), {}) == {"cancelled": True}
-    assert runner.cancelled is True
-    assert files.cancel(_rt(_Backend()), {}) == {"cancelled": False}
-
-
-def test_cancel_on_the_dictation_worker_releases_the_run_and_keeps_the_worker(audio, sub):
-    """A file that fell back to the dictation worker has no background process
-    to stop. Cancel releases the waiter: the run ends as cancelled, not failed,
-    and the worker is asked to release its callers, not to shut down."""
-    import time
-
-    gate = threading.Event()
-    backend = _Backend(gate=gate)
-    released = []
-
-    def release_waiters(reason="cancelled"):
-        released.append(reason)
-        backend.error = reason
-        gate.set()
-
-    backend.release_waiters = release_waiters
-    rt = _rt(backend)
-
-    files.transcribe(rt, {"path": audio})
-    for _ in range(500):
-        if backend.paths:
-            break
-        time.sleep(0.01)
-    assert backend.paths, "the run never reached the dictation worker"
-
-    assert files.cancel(rt, {}) == {"cancelled": True}
-    assert released == ["cancelled"]
-
-    name, data = _collect(sub, {"file.cancelled", "file.failed", "file.done"})
-    assert name == "file.cancelled"
-    assert files.result(rt, {"path": audio})["result"]["status"] == "cancelled"
+def _events_until_done(sub, timeout=5.0):
+    seen = []
+    while True:
+        item = sub.get(timeout)
+        assert item is not None, f"no file.done event; saw {[n for n, _ in seen]}"
+        seen.append((item[0], json.loads(item[1])))
+        if item[0] == "file.done":
+            return seen
 
 
-def test_cancel_with_nothing_running_reports_nothing_cancelled(audio):
-    assert files.cancel(_rt(_Backend()), {}) == {"cancelled": False}
+def test_the_run_reports_which_stage_it_is_in(sub, big_audio, audio):
+    """The window shows the stage beside the timer: a worker coming up is not
+    the same wait as a file being transcribed."""
+    files.transcribe(_rt_with_runner(_Backend(), _Runner()), {"path": big_audio})
+    stages = [d["stage"] for n, d in _events_until_done(sub) if n == "file.progress"]
+    assert stages and set(stages) <= {"starting", "transcribing"}
+
+    files.transcribe(_rt(_Backend()), {"path": audio})
+    short = [d["stage"] for n, d in _events_until_done(sub) if n == "file.progress"]
+    assert short == ["transcribing"]

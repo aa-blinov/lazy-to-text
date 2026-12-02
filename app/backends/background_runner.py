@@ -23,6 +23,10 @@ log = logging.getLogger(__name__)
 
 #: How long the worker is kept after the last file, for the next one.
 IDLE_SECONDS = 90.0
+#: How long a starting worker is given to answer before the file runs without
+#: it. The worker builds its model before it answers, so on a busy machine the
+#: answer can take minutes; the file must not wait for that.
+START_TIMEOUT = 20.0
 #: How long it may take to load the model before the run falls back.
 LOAD_TIMEOUT = 600.0
 #: A long recording at background priority is slow; only a dead worker ends it.
@@ -65,9 +69,16 @@ class BackgroundTranscriber:
     def transcribe_file(
         self, path: str, diarize: bool = False, speaker_label: str = "Speaker",
         speakers: Optional[int] = None,
+        on_stage: Optional[Callable[[str], None]] = None,
     ) -> Optional[str]:
+        """``on_stage`` hears ``"starting"`` while the worker comes up and
+        ``"transcribing"`` once the file is running in it."""
         epoch = self._epoch
+        if on_stage is not None:
+            on_stage("starting")
         worker = self._acquire(epoch)
+        if on_stage is not None:
+            on_stage("transcribing")
         try:
             return worker.transcribe_file(
                 path, diarize=diarize, speaker_label=speaker_label, speakers=speakers,
@@ -113,6 +124,11 @@ class BackgroundTranscriber:
     def _prepare(self, worker: Any) -> None:
         """Mirror the dictation worker's settings and start the load. Waits for
         the new process to come up, so it never runs under the lock."""
+        wait = getattr(worker, "wait_for_worker", None)
+        if wait is not None and not wait(START_TIMEOUT):
+            raise BackgroundUnavailable(
+                f"the background worker did not start within {START_TIMEOUT:.0f}s"
+            )
         settings = self._main._last_inference_settings
         if settings is not None:
             worker.update_inference_settings(settings)

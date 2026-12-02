@@ -273,3 +273,34 @@ def test_cancel_while_the_worker_is_starting_cancels_the_file_not_falls_back():
     thread.join(5)
 
     assert isinstance(result["error"], FileCancelled)
+
+
+def test_a_worker_that_does_not_answer_in_time_is_unavailable_at_once(monkeypatch):
+    """The worker builds its model before it answers. The file must not wait
+    for that: past the start timeout the run falls back to the caller."""
+    import app.backends.background_runner as mod
+
+    monkeypatch.setattr(mod, "START_TIMEOUT", 0.2)
+
+    def slow(**kw):
+        worker = _Worker(**kw)
+        worker.wait_for_worker = lambda timeout: False
+        return worker
+
+    runner = BackgroundTranscriber(_main(), factory=slow, idle_seconds=60)
+    started = time.monotonic()
+
+    with pytest.raises(BackgroundUnavailable):
+        runner.transcribe_file("/a.wav")
+
+    assert time.monotonic() - started < 3
+    assert _Worker.instances[0].calls == [], "nothing may be sent to a worker that never answered"
+
+
+def test_the_stage_goes_from_starting_to_transcribing():
+    runner = _runner()
+    stages = []
+
+    runner.transcribe_file("/a.wav", on_stage=stages.append)
+
+    assert stages == ["starting", "transcribing"]

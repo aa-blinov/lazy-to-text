@@ -471,6 +471,16 @@ describe('the screen', () => {
     expect(screen.getByRole('button', { name: /browse/i }).disabled).toBe(true);
   });
 
+  it('says when the speech engine is still starting, and then that it transcribes', async () => {
+    render(Transcribe);
+    await lib.transcribePath('/a/memo.wav');
+    handlers['file.progress']({ path: '/a/memo.wav', elapsed: 3, stage: 'starting' });
+    await waitFor(() => expect(screen.getByTestId('file-detail').textContent).toContain('Starting the speech engine…'));
+    handlers['file.progress']({ path: '/a/memo.wav', elapsed: 9, stage: 'transcribing' });
+    await waitFor(() => expect(screen.getByTestId('file-detail').textContent).toContain('Transcribing…'));
+    expect(screen.getByTestId('file-detail').textContent).not.toContain('Starting the speech engine…');
+  });
+
   it('shows the editable transcript with Copy and Save, and copies what is on screen', async () => {
     const writeText = vi.fn(async () => true);
     window.l2t = { clipboard: { writeText } };

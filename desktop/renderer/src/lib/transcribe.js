@@ -71,7 +71,7 @@ export const extensions = writable([]);
 export const discardAsk = writable(null);
 
 function emptyRun() {
-  return { phase: 'idle', path: null, size: null, text: '', baseline: '', elapsed: 0, seconds: 0, diarized: false, speakers: null, strict: false };
+  return { phase: 'idle', path: null, size: null, text: '', baseline: '', elapsed: 0, seconds: 0, diarized: false, speakers: null, strict: false, stage: '' };
 }
 
 // ---- formatting (the same rules as the Qt view) -----------------------------
@@ -543,7 +543,7 @@ export function installFileInbox({ navigate } = {}) {
   installed = true;
 
   subscribe('file.progress', (d) => {
-    run.update((r) => (r.path === d.path && r.phase === 'busy' ? { ...r, elapsed: d.elapsed } : r));
+    run.update((r) => (r.path === d.path && r.phase === 'busy' ? { ...r, elapsed: d.elapsed, stage: d.stage || r.stage } : r));
   });
   subscribe('file.done', (d) => {
     if (get(run).path !== d.path) return;

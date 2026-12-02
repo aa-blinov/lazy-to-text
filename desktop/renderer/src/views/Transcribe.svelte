@@ -30,7 +30,7 @@
   $: detail = ready
     ? $t('Ready to convert')
     : busy
-    ? [$t('Transcribing…'), formatSize($run.size), $run.elapsed >= 1 ? formatElapsed($run.elapsed) : '', $run.diarized ? bySpeakersLabel($run) : '']
+    ? [$run.stage === 'starting' ? $t('Starting the speech engine…') : $t('Transcribing…'), formatSize($run.size), $run.elapsed >= 1 ? formatElapsed($run.elapsed) : '', $run.diarized ? bySpeakersLabel($run) : '']
         .filter(Boolean).join(', ')
     : $run.phase === 'error'
       ? $t('Failed')
