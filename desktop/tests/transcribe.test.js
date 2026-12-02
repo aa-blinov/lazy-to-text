@@ -106,6 +106,19 @@ describe('a result that arrived while the stream was out', () => {
     expect(get(lib.run).text).toBe('it finished meanwhile');
   });
 
+  it('asks the runtime for the outcome on a timer when the event never arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      await lib.transcribePath('/a/long.wav');
+      route({ 'files.result': { result: { path: '/a/long.wav', status: 'done', text: 'finished, event lost', elapsed: 9 } } });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(get(lib.run).phase).toBe('done');
+      expect(get(lib.run).text).toBe('finished, event lost');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows a failure that happened meanwhile, and leaves a still-running run alone', async () => {
     await lib.transcribePath('/a/long.wav');
     route({ 'files.result': { result: { path: '/a/long.wav', status: 'running' } } });

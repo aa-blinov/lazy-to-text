@@ -76,6 +76,12 @@ dependencies = [
     "pyobjc-framework-avfoundation>=12.1; sys_platform=='darwin'",
 ]
 
+# GigaAM v4 loaders exist only on onnx-asr's main branch (no PyPI release yet).
+# Pinned to a commit so the lock is reproducible; drop this source when a
+# release with v4 support is on PyPI.
+[tool.uv.sources]
+onnx-asr = { git = "https://github.com/istupakov/onnx-asr.git", rev = "0f2e6efc380e4eeef6f63df97fff3f7cc6813cff" }
+
 [project.scripts]
 lazy-to-text-server = "app.server.__main__:main"
 

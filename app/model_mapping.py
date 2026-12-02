@@ -115,13 +115,11 @@ class ModelInfo:
     # The card the first-run screen offers, and the one it puts in
     # front of the catalogue when there is nothing cached yet.
     #
-    # ``recommended`` is a claim about *starting*, not about winning:
-    # five models here download fewer megabytes and two transcribe
-    # Russian digits better. GigaAM v3 CTC is the one whose output is
-    # finished text — punctuation and capitalisation come out of the
-    # model rather than being your problem — which is what a dictation
-    # app pastes into a document. Every other card stays one click away
-    # on the same screen.
+    # ``recommended`` is a claim about *starting*, not about winning: it
+    # marks the card the config defaults to and the first-run screen offers.
+    # The default is Orukeet by the maintainer's choice; on the Golos
+    # measurements GigaAM v3 CTC is the more accurate card for Russian.
+    # Every other card stays one click away on the same screen.
     recommended: bool = False
     # One plain sentence with no benchmark table in it. The card's
     # ``description`` is the measured case for the model and is right to
@@ -234,6 +232,8 @@ MEASURED: dict[str, Tuple[float, str]] = {
     "gigaam-multilingual-ctc": (6.2, "0.026"),
     "gigaam-v3-ctc": (7.1, "0.018"),
     "gigaam-v3-rnnt": (7.4, "0.012"),
+    "gigaam-v4-e2e-ctc": (5.8, "0.027"),
+    "gigaam-v4-e2e-rnnt": (4.9, "0.041"),
     "orukeet": (7.8, "0.028"),
     "t-one": (10.8, "0.030"),
     "canary-1b-v2": (11.4, "0.059"),
@@ -370,12 +370,11 @@ MODELS: Tuple[ModelInfo, ...] = (
             "ModelInfo",
             "Sber GigaAM v3 with a CTC head, Russian only. Measured 7.1% WER, "
             "RTF 0.018; built-in punctuation and capitals, spoken numbers "
-            "often garble. The default for dictation into documents.",
+            "often garble. Punctuated text for dictation into documents.",
         ),
         compute_type="float16",
         family="GigaAM",
         onnx_family="gigaam",
-        recommended=True,
         pitch=mark(
             "ModelInfo",
             (
@@ -443,6 +442,47 @@ MODELS: Tuple[ModelInfo, ...] = (
         # slower than CPU, so this is a measured preference, not a
         # workaround.
         prefer_cpu_provider=True,
+    ),
+    # ---- GigaAM v4 (Sber, Russian and English, ONNX) -----------------------
+    # Loaded through onnx-asr's main branch, pinned in pyproject.toml: the
+    # v4 loaders are not in a PyPI release yet. Same e2e heads as v3, so the
+    # output is punctuated and capitalised.
+    ModelInfo(
+        alias="gigaam-v4-e2e-ctc",
+        canonical="istupakov/gigaam-v4-onnx",
+        display_name=mark("ModelInfo", "GigaAM v4 CTC (Russian, punctuated)"),
+        size_mb=897,
+        speed="medium",
+        quality="excellent",
+        languages="Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM v4 with a CTC head. Measured 5.8% WER and RTF 0.027 "
+            "on 400 Golos clips; built-in punctuation and capitals, spoken "
+            "numbers often garble.",
+        ),
+        compute_type="float16",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-v4-e2e-ctc",
+    ),
+    ModelInfo(
+        alias="gigaam-v4-e2e-rnnt",
+        canonical="istupakov/gigaam-v4-onnx",
+        display_name=mark("ModelInfo", "GigaAM v4 RNN-T (Russian, punctuated)"),
+        size_mb=903,
+        speed="medium",
+        quality="excellent",
+        languages="Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM v4 with an RNN-T head. Measured 4.9% WER and RTF "
+            "0.041 on 400 Golos clips; punctuated like the CTC card.",
+        ),
+        compute_type="float16",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-v4-e2e-rnnt",
     ),
     # ---- GigaAM Multilingual (ru / kk / ky / uz, CTC) ----------------------
     # 240M params, pretrained on 2M hours over 70+ languages (Interspeech
@@ -620,8 +660,8 @@ MODELS: Tuple[ModelInfo, ...] = (
     # on multilingual, multi-accent data. Its own claims (61 of 74 test
     # splits ahead of the parent) cover mostly English and accents, not
     # Russian — and our FLEURS-ru run agrees: 7.8% WER against the parent's
-    # 5.5% on the same audio. The card is here for coverage and people who
-    # asked for it, not for records; the Russian leader is still GigaAM v3.
+    # 5.5% on the same audio. The default by the maintainer's choice; the
+    # Russian leader on the measurements is still GigaAM v3.
     # 0.6B, 672 MB as INT8. The community export the store mirrors keeps the
     # ONNX files under onnx/ with a fan-in config, so no quantized subtype
     # switch exists: the card ships INT8 only.
@@ -640,13 +680,14 @@ MODELS: Tuple[ModelInfo, ...] = (
         description=mark(
             "ModelInfo",
             (
-            "Orukeet, a Parakeet TDT v3 fine-tune, 25 European languages. Measured 7.8% WER, RTF 0.028 on the public FLEURS ru split; no punctuation, INT8 only. Behind its parent for Russian; picked for coverage."
+            "Orukeet, a Parakeet TDT v3 fine-tune, 25 European languages, and the default. Measured 7.8% WER, RTF 0.028 on the public FLEURS ru split; no punctuation, INT8 only. On Golos GigaAM v3 CTC is more accurate for Russian."
             ),
         ),
         compute_type="int8",
         family="Parakeet",
         onnx_family="parakeet",
         onnx_load_id="oruk/orukeet",
+        recommended=True,
         # The parent Parakeet TDT graphs are rejected by CoreML at
         # session-init and recovered by the CPU retry; the export here is
         # the same architecture (features 128, TDT decoder), so the same

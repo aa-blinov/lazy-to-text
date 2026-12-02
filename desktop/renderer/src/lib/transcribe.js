@@ -140,9 +140,34 @@ export function setStatus(text, kind = 'info', { sticky = false, action = '' } =
 
 // ---- runs -------------------------------------------------------------------
 
+// A run is busy until `file.done`, `file.failed` or `file.cancelled` reaches
+// the window. When the event is missed (the runtime's own worker failed and
+// the file went through the fallback path, or the stream dropped it), the
+// runtime still holds the outcome, so a busy run asks for it on a timer
+// instead of waiting for an event that will not come.
+const RUN_CHECK_MS = 3000;
+let runWatch = null;
+
+function stopWatchingRun() {
+  if (runWatch) clearInterval(runWatch);
+  runWatch = null;
+}
+
+function watchRun() {
+  stopWatchingRun();
+  runWatch = setInterval(() => {
+    if (get(run).phase !== 'busy') {
+      stopWatchingRun();
+      return;
+    }
+    syncRun();
+  }, RUN_CHECK_MS);
+}
+
 function setBusy(path, diarized = false, count = null) {
   run.set({ ...emptyRun(), phase: 'busy', path, diarized, speakers: diarized ? count : null });
   setStatus(tr('Working. The window stays usable.'), 'busy', { sticky: true });
+  watchRun();
 }
 
 /**
@@ -624,6 +649,7 @@ export function installFileInbox({ navigate } = {}) {
 export function _reset() {
   stopGate();
   stopGate = () => {};
+  stopWatchingRun();
   // A shell that is up, which is what every test of the screen assumes.
   shellShown.set(true);
   run.set(emptyRun());

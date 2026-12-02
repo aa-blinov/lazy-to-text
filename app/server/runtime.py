@@ -159,7 +159,7 @@ class Runtime:
 
         whisper_cfg = self.config.get_whisper_config()
         kwargs = dict(
-            model=whisper_cfg.get("model") or "gigaam-v3-ctc",
+            model=whisper_cfg.get("model") or "orukeet",
             device=str(whisper_cfg.get("device", "auto")),
             compute_type=str(whisper_cfg.get("compute_type", "float16")),
             language=whisper_cfg.get("language") or None,

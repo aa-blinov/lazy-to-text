@@ -1,6 +1,44 @@
 {
   "repos": [
     {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "files": [
+        {
+          "path": "config.json",
+          "size": 136
+        },
+        {
+          "path": "v4_ctc.onnx",
+          "size": 940312291
+        },
+        {
+          "path": "v4_ctc_e2e_vocab.txt",
+          "size": 843
+        },
+        {
+          "path": "v4_rnnt_e2e_decoder.onnx",
+          "size": 4602041
+        },
+        {
+          "path": "v4_rnnt_e2e_joint.onnx",
+          "size": 2713303
+        },
+        {
+          "path": "v4_rnnt_e2e_vocab.txt",
+          "size": 9982
+        },
+        {
+          "path": "v4_rnnt_encoder.onnx",
+          "size": 939673492
+        }
+      ]
+    },
+    {
       "repo": "onnx-community/whisper-large-v3-turbo",
       "revision": "360ebcde2559d60bb474678be3c1de9ef347d01a",
       "aliases": [
@@ -589,24 +627,24 @@
       "no_mirroring": true,
       "files": [
         {
-          "path": "config.json",
-          "size": 97
+          "path": "NOTICE.md",
+          "size": 5636
         },
         {
-          "path": "encoder-model.int8.onnx",
-          "size": 653182378
+          "path": "config.json",
+          "size": 97
         },
         {
           "path": "decoder_joint-model.int8.onnx",
           "size": 18202844
         },
         {
-          "path": "vocab.txt",
-          "size": 93939
+          "path": "encoder-model.int8.onnx",
+          "size": 653182378
         },
         {
-          "path": "NOTICE.md",
-          "size": 5636
+          "path": "vocab.txt",
+          "size": 93939
         }
       ],
       "comment": "Store keys keep the export's graphs at the flat root: the TDT loader glob does not descend, and the mirror cannot recompute this layout from the source repository, so this repo is updated by hand only."
@@ -1692,6 +1730,83 @@
       "path": "NOTICE.md",
       "size": 5636,
       "sha256": "0a04b1a496cc7af09fbacd03425d49cae64d741bbe6e45d6adca3e550960e1e3"
+    },
+    {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "path": "config.json",
+      "size": 136,
+      "sha256": "b59c9ed104261ee91ae634e545cded67dd351c9cb80613b54d1fcdd7965eb1a3"
+    },
+    {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "path": "v4_ctc.onnx",
+      "size": 940312291,
+      "sha256": "ccadc9077f384a037eb6c3b13ca4d7d2c8e50e010b77b4eb8a334753e9812131"
+    },
+    {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "path": "v4_ctc_e2e_vocab.txt",
+      "size": 843,
+      "sha256": "c6a37fab667d53c37e66835c90083808daa116c3993c5e93ce518b5a3896de6e"
+    },
+    {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "path": "v4_rnnt_e2e_decoder.onnx",
+      "size": 4602041,
+      "sha256": "96f20b9d08dc73cade6fff548d430a531927fb427ed630a8fbf5d6cfc5256852"
+    },
+    {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "path": "v4_rnnt_e2e_joint.onnx",
+      "size": 2713303,
+      "sha256": "9e7bc2bd45894466793dfae330a332b9cd1b8ec4ba00b270fe3cc2d71bbf7d55"
+    },
+    {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "path": "v4_rnnt_e2e_vocab.txt",
+      "size": 9982,
+      "sha256": "4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923"
+    },
+    {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "revision": "a1aca9f54f4e6bb5703836d8978548e2fdab1583",
+      "aliases": [
+        "gigaam-v4-e2e-ctc",
+        "gigaam-v4-e2e-rnnt"
+      ],
+      "path": "v4_rnnt_encoder.onnx",
+      "size": 939673492,
+      "sha256": "3dce39d09c3a79ab0843b27fd9d413c85dd68ab3670104e539be34631ce7c8ca"
     }
   ],
   "cards": {
@@ -1751,6 +1866,26 @@
         "v3_e2e_rnnt_encoder.onnx",
         "v3_e2e_rnnt_joint.onnx",
         "v3_e2e_rnnt_vocab.txt"
+      ]
+    },
+    "gigaam-v4-e2e-ctc|": {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "model_type": "gigaam",
+      "files": [
+        "config.json",
+        "v4_ctc.onnx",
+        "v4_ctc_e2e_vocab.txt"
+      ]
+    },
+    "gigaam-v4-e2e-rnnt|": {
+      "repo": "istupakov/gigaam-v4-onnx",
+      "model_type": "gigaam",
+      "files": [
+        "config.json",
+        "v4_rnnt_e2e_decoder.onnx",
+        "v4_rnnt_e2e_joint.onnx",
+        "v4_rnnt_e2e_vocab.txt",
+        "v4_rnnt_encoder.onnx"
       ]
     },
     "istupakov/gigaam-multilingual-ctc-onnx|int8": {

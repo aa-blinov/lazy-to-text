@@ -127,19 +127,14 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         # maps user-friendly aliases to the actual HF repo path — see
         # ``app/model_mapping.py``.
         #
-        # ``gigaam-v3-ctc`` is the default because it is the measured
-        # one: 7.1% WER and RTF 0.018 against 16.2% and 0.457 for the
-        # Whisper Large v3 Turbo this used to carry. Every card, the
-        # README and the landing page already called GigaAM "the
-        # default" while the app was quietly loading Whisper — a fresh
-        # install got a model 2.3x less accurate and 25x slower than
-        # the one documented. ``test_the_configured_default_model_is_the_
-        # one_the_docs_call_default`` holds the two together now.
-        #
-        # It is Russian-only, which is the one reason to prefer Whisper
-        # instead; if that trade ever flips, flip it in the docs too,
-        # because the docs and this line have to say the same thing.
-        "model": "gigaam-v3-ctc",
+        # ``orukeet`` is the default by the maintainer's choice. On the
+        # Golos measurements GigaAM v3 CTC is more accurate for Russian
+        # (7.1% WER against Orukeet's 7.8% on FLEURS-ru, different corpora),
+        # and Orukeet returns unpunctuated text. The README, the landing
+        # page and the card's ``recommended`` flag have to name the same
+        # model: ``test_the_configured_default_model_is_the_one_the_docs_
+        # call_default`` holds them together.
+        "model": "orukeet",
         "language": "auto",
         "beam_size": 5,
     },

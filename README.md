@@ -128,7 +128,7 @@ GPU inference is not part of the app any more: Windows runs on the CPU.
 - **Russian first.** Vosk RU Small weighs 25 MB and reaches 4.5% WER, close
   to the top of the table. The most accurate model overall is GigaAM v2 at
   3.5% WER (889 MB). All of the top five cover Russian. GigaAM v3 punctuates
-  and capitalises its output, which makes it the default for text that goes
+  and capitalises its output, which makes it the card for text that goes
   into a document. Multilingual coverage comes from Parakeet TDT v3, Canary 1B
   v2 and Whisper, and GigaAM Multilingual adds Kazakh, Kyrgyz and Uzbek.
 - **CoreML where it helps, CPU everywhere.** On Apple silicon the app uses
@@ -377,11 +377,13 @@ a tie.
 | `gigaam-multilingual-large-ctc` | `istupakov/gigaam-multilingual-large-ctc-onnx` | 564 MB | 4.6% | 0.028 | ru/kk/ky/uz/en |
 | `vosk-ru` | `alphacep/vosk-model-ru` | 69 MB | 4.7% | 0.007 | RU only |
 | `fastconformer-ru` | `istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx` | 130 MB | 4.9% | 0.009 | RU only |
+| `gigaam-v4-e2e-rnnt` | `istupakov/gigaam-v4-onnx` | 903 MB | 4.9% | 0.041 | ru/en |
 | `parakeet-tdt-v3` | `istupakov/parakeet-tdt-0.6b-v3-onnx` | 2.4 GB | 5.0% | 0.020 | 25 langs |
+| `gigaam-v4-e2e-ctc` | `istupakov/gigaam-v4-onnx` | 897 MB | 5.8% | 0.027 | ru/en |
 | `gigaam-multilingual-ctc` | `istupakov/gigaam-multilingual-ctc-onnx` | 214 MB | 6.2% | 0.026 | ru/kk/ky/uz/en |
-| `gigaam-v3-ctc` *(default)* | `istupakov/gigaam-v3-onnx` | 845 MB | 7.1% | 0.018 | RU only |
+| `gigaam-v3-ctc` | `istupakov/gigaam-v3-onnx` | 845 MB | 7.1% | 0.018 | RU only |
 | `gigaam-v3-rnnt` | `istupakov/gigaam-v3-onnx` | 851 MB | 7.4% | 0.012 | RU only |
-| `orukeet` | `oruk/orukeet` | 672 MB | 7.8% | 0.028 | 25 langs |
+| `orukeet` *(default)* | `oruk/orukeet` | 672 MB | 7.8% | 0.028 | 25 langs |
 | `t-one` | `t-tech/T-one` | 138 MB | 10.8% | 0.030 | RU only |
 | `canary-1b-v2` | `istupakov/canary-1b-v2-onnx` | 3.7 GB | 11.4% | 0.059 | 25 langs |
 | `whisper-large-v3-turbo` | `onnx-community/whisper-large-v3-turbo` | 3.0 GB | 16.2% | 0.457 | multilingual |
@@ -397,16 +399,25 @@ the store mirrors by hand and its measurement cites its corpus. On that same
 FLEURS audio its parent `parakeet-tdt-v3` scores 5.5% at RTF 0.048, so the two
 numbers are comparable to each other, not to the table.
 
+The two GigaAM v4 rows come from a second 400-clip draw from the same Golos
+test split (seed 0, 200 from each config): 364 speech clips with 1596 reference
+words, and 36 numeric clips. The GigaAM v3 CTC card, measured on that draw as a
+control, gives 7.1%, the figure in the table, so the two draws agree on scale.
+The RTF of the v4 rows was taken on a different machine state from the other
+rows, and the v3 control ran at 0.029 there against 0.018 in the table; read the
+v4 speed as a relative figure until it is re-measured on the reference machine.
+
 Sorted by measured WER, so the ranking is the argument. Three things that
 number does not say on its own:
 
-- **Punctuation is the default's whole job.** GigaAM v3 is 7.1% while Vosk
-  Small is 4.5%, and the default is still the right pick for text that gets
-  pasted into a document: it capitalises and punctuates the output itself.
-  The CTC cards above it in the table return plain lowercase.
+- **Punctuation is the trade.** GigaAM v3 is 7.1% while Vosk Small is 4.5%,
+  and GigaAM v3 is the card that punctuates and capitalises its output, which
+  is what text pasted into a document needs. The default is Orukeet (7.8%),
+  which returns plain lowercase without punctuation: it was chosen as the
+  default by the maintainer, not by these numbers.
 - **Spoken numbers split the table.** FastConformer RU, Parakeet TDT and
-  GigaAM Multilingual write them correctly (0% WER); the GigaAM v3 default
-  and both Whisper cards garble them at 45 to 46%.
+  GigaAM Multilingual write them correctly (0% WER); GigaAM v3 and both
+  Whisper cards garble them at 45 to 46%.
 - **The Whisper card is the only reason to be multilingual, not a quality
   tier.** Whisper Large v3 Turbo is 16.2% on Russian, third worst of the
   cards that produce usable text, and thirty times worse than Vosk Small, for

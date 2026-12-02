@@ -139,12 +139,12 @@ def test_the_catalogue_carries_every_card_field_in_display_order(disk):
 
     result = models.list_models(rt, {})
 
-    # Seventeen speech models, then the diarization model as a card of its own.
+    # Nineteen speech models, then the diarization model as a card of its own.
     assert result["models"][-1]["kind"] == "diarization"
     cards = result["models"][:-1]
-    assert len(cards) == 17
+    assert len(cards) == 19
     assert cards[0]["recommended"] is True
-    assert cards[0]["alias"] == "gigaam-v3-ctc"
+    assert cards[0]["alias"] == "orukeet"
     rest = [c["size_mb"] for c in cards[1:]]
     assert rest == sorted(rest)
     card = cards[0]
@@ -152,7 +152,7 @@ def test_the_catalogue_carries_every_card_field_in_display_order(disk):
                 "languages", "description", "family", "onnx_family", "pitch", "url",
                 "wer", "rtf", "shared_with", "inference"):
         assert key in card
-    assert card["wer"] == 7.1 and card["rtf"] == "0.018"
+    assert card["wer"] == 7.8 and card["rtf"] == "0.028"
     assert card["url"].startswith(
         "https://f003.backblazeb2.com/file/lazy-to-text-models/lazy-to-text/catalog/"
     )
@@ -780,7 +780,7 @@ def test_first_run_shows_only_with_no_model_and_no_flag(monkeypatch):
 
     out = firstrun.status(rt, {})
 
-    assert out["show"] is True and out["candidate"] == "gigaam-v3-ctc"
+    assert out["show"] is True and out["candidate"] == "orukeet"
     assert out["hotkeys"] == {"start": "ctrl+f2", "stop": "ctrl+f3"}
 
     rt.config.data["onboarding"]["complete"] = True

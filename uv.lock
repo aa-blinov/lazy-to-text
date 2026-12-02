@@ -323,7 +323,7 @@ wheels = [
 
 [[package]]
 name = "lazy-to-text"
-version = "0.2.38"
+version = "0.2.42"
 source = { editable = "." }
 dependencies = [
     { name = "filelock" },
@@ -358,7 +358,7 @@ requires-dist = [
     { name = "global-hotkeys", marker = "sys_platform == 'win32'", specifier = ">=0.1.7" },
     { name = "imageio-ffmpeg", specifier = ">=0.5" },
     { name = "numpy", specifier = ">=2.4.4" },
-    { name = "onnx-asr", extras = ["cpu", "hub"], specifier = ">=0.12.0" },
+    { name = "onnx-asr", extras = ["cpu", "hub"], git = "https://github.com/istupakov/onnx-asr.git?rev=0f2e6efc380e4eeef6f63df97fff3f7cc6813cff" },
     { name = "platformdirs", specifier = ">=4.0" },
     { name = "playsound3", marker = "sys_platform != 'win32'", specifier = ">=3.2" },
     { name = "psutil", specifier = ">=6.0" },
@@ -475,14 +475,10 @@ wheels = [
 
 [[package]]
 name = "onnx-asr"
-version = "0.12.0"
-source = { registry = "https://pypi.org/simple" }
+version = "0.12.1.dev28+g0f2e6efc3"
+source = { git = "https://github.com/istupakov/onnx-asr.git?rev=0f2e6efc380e4eeef6f63df97fff3f7cc6813cff#0f2e6efc380e4eeef6f63df97fff3f7cc6813cff" }
 dependencies = [
     { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/4c/11/136f556cda02ecc172674dcea79232e9e84e74b951bbcd2e2722117f633b/onnx_asr-0.12.0.tar.gz", hash = "sha256:c1fcacddbced392f9f769ed5c6223f4ce739a6e4549346de33b9b520d4ead713", size = 45991, upload-time = "2026-07-15T00:09:58.852Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6a/60/2fa469a2ee674c35ab48821a1039762ae7b9d0b88188ac1012e779477f76/onnx_asr-0.12.0-py3-none-any.whl", hash = "sha256:5e7ceca454609819ea7833f61e2302e0c8f6ece4f8a78b66c5daba53cb51de4a", size = 3980006, upload-time = "2026-07-15T00:09:57.322Z" },
 ]
 
 [package.optional-dependencies]

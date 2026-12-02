@@ -203,7 +203,7 @@ The real materials to lean on:
   size and the confidence interval written down next to it.
 - `app/assets/`: the tray icons in three states and the three sounds.
 - `app/config_manager.py`: the defaults that are written into `config.yaml` on
-  the first run: the model `gigaam-v3-ctc`, automatic language detection, 300
+  the first run: the model `orukeet`, automatic language detection, 300
   seconds at most, auto-paste on, and the tray on.
 - `LICENSE`: MIT, © 2025 Alexander Blinov.
 - The full test suite, 1485 passing tests at release 0.1.18, as evidence
