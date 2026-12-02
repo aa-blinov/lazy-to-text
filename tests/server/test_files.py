@@ -446,3 +446,40 @@ def test_cancel_reaches_the_runner_and_says_whether_anything_was_running():
     assert files.cancel(_rt_with_runner(_Backend(), runner), {}) == {"cancelled": True}
     assert runner.cancelled is True
     assert files.cancel(_rt(_Backend()), {}) == {"cancelled": False}
+
+
+def test_cancel_on_the_dictation_worker_releases_the_run_and_keeps_the_worker(audio, sub):
+    """A file that fell back to the dictation worker has no background process
+    to stop. Cancel releases the waiter: the run ends as cancelled, not failed,
+    and the worker is asked to release its callers, not to shut down."""
+    import time
+
+    gate = threading.Event()
+    backend = _Backend(gate=gate)
+    released = []
+
+    def release_waiters(reason="cancelled"):
+        released.append(reason)
+        backend.error = reason
+        gate.set()
+
+    backend.release_waiters = release_waiters
+    rt = _rt(backend)
+
+    files.transcribe(rt, {"path": audio})
+    for _ in range(500):
+        if backend.paths:
+            break
+        time.sleep(0.01)
+    assert backend.paths, "the run never reached the dictation worker"
+
+    assert files.cancel(rt, {}) == {"cancelled": True}
+    assert released == ["cancelled"]
+
+    name, data = _collect(sub, {"file.cancelled", "file.failed", "file.done"})
+    assert name == "file.cancelled"
+    assert files.result(rt, {"path": audio})["result"]["status"] == "cancelled"
+
+
+def test_cancel_with_nothing_running_reports_nothing_cancelled(audio):
+    assert files.cancel(_rt(_Backend()), {}) == {"cancelled": False}

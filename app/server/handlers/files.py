@@ -27,6 +27,10 @@ _MAX_RESULTS = 12
 _results: "collections.OrderedDict[str, Dict[str, Any]]" = collections.OrderedDict()
 _results_lock = threading.Lock()
 _run_counter = 0
+# Runs in progress on the dictation worker (the fallback when the background
+# worker is unavailable), keyed by run number. Cancel reads them: a file
+# there has no background process to stop, so its waiter is released instead.
+_main_runs: Dict[int, Dict[str, bool]] = {}
 
 _PLUMBING = re.compile(r"^(?:Subprocess error:\s*)?(?:[A-Za-z_.]*Error:\s*)?")
 _ABS_PATH = re.compile(r"(?:[A-Za-z]:)?[\\/](?:[^\s:'\"\\/]+[\\/])+([^\s:'\"\\/]+)")
@@ -197,6 +201,8 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     started = time.monotonic()
     started_at = time.time()
     _remember(path, run, status="running", started_at=started_at, elapsed=0.0)
+    main_state = {"cancelled": False, "in_main": False}
+    _main_runs[run] = main_state
 
     def tick() -> None:
         while not done.wait(_PROGRESS_S):
@@ -221,6 +227,7 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
                     "The background worker is unavailable (%s); transcribing "
                     "%s in the main one.", exc, os.path.basename(path),
                 )
+        main_state["in_main"] = True
         if diarize:
             return backend.transcribe_file(
                 path, diarize=True, speaker_label=label.strip(), speakers=speakers,
@@ -240,6 +247,14 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
             bus.emit("file.cancelled", {"path": path, "elapsed": elapsed})
             return
         except Exception as exc:
+            if main_state["cancelled"]:
+                # Released by files.cancel: the caller's error is the cancel, not a failure.
+                done.set()
+                elapsed = time.monotonic() - started
+                _remember(path, run, status="cancelled", started_at=started_at,
+                          finished_at=time.time(), elapsed=elapsed)
+                bus.emit("file.cancelled", {"path": path, "elapsed": elapsed})
+                return
             # The backend raises instead of flattening a failure into an
             # empty transcript, so the message is what actually went wrong.
             log.warning("transcribe_file failed for %s: %s", path, exc)
@@ -261,7 +276,13 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         })
 
     threading.Thread(target=tick, daemon=True, name="transcribe-file-tick").start()
-    threading.Thread(target=run_it, daemon=True, name="transcribe-file").start()
+    def run_and_forget() -> None:
+        try:
+            run_it()
+        finally:
+            _main_runs.pop(run, None)
+
+    threading.Thread(target=run_and_forget, daemon=True, name="transcribe-file").start()
     bus.emit("file.progress", {"path": path, "elapsed": 0.0})
     try:
         size: Optional[int] = os.path.getsize(path)
@@ -275,7 +296,21 @@ def cancel(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     """Stop the run in progress. Only a run in the background worker can be
     stopped: its process is ended, which is the one way to stop inference."""
     runner = getattr(rt, "file_runner", None)
-    return {"cancelled": bool(runner.cancel()) if runner is not None else False}
+    if runner is not None and runner.cancel():
+        return {"cancelled": True}
+    # Not in the background worker: a file that fell back to the dictation
+    # worker has nothing to stop but its waiter. The worker keeps going.
+    in_main = [state for state in list(_main_runs.values()) if state["in_main"]]
+    if not in_main:
+        return {"cancelled": False}
+    for state in in_main:
+        state["cancelled"] = True
+    backend = getattr(getattr(rt, "state_manager", None), "backend", None)
+    release = getattr(backend, "release_waiters", None)
+    if release is None:
+        return {"cancelled": False}
+    release("cancelled")
+    return {"cancelled": True}
 
 
 @method("files.save_text")

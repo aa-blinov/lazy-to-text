@@ -776,6 +776,17 @@ class SubprocessBackend:
         # local callback for the reader thread to invoke.
         self._progress_callback = callback
 
+    def release_waiters(self, reason: str = "cancelled") -> None:
+        """Release every caller still waiting on this worker, and keep the worker.
+
+        For a file cancelled while it runs in the dictation worker (the
+        background worker could not start). The caller gets ``reason`` at
+        once; the worker goes on serving dictation, and its late reply to the
+        abandoned command is dropped. ``abort`` is the wrong tool here: it
+        stops the worker for good, which would end dictation too.
+        """
+        self._fail_all_waiters(reason)
+
     def abort(self, reason: str = "cancelled") -> None:
         """Stop the worker now, mid-command: every waiting caller is released
         with ``reason`` and the process is terminated without the polite
