@@ -7,6 +7,30 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.43 — 2026-12-02
+
+### Added
+
+- GigaAM v4 cards: `gigaam-v4-e2e-ctc` (5.8% WER on a 400-clip Golos sample)
+  and `gigaam-v4-e2e-rnnt` (4.9%). They load through onnx-asr's main branch,
+  pinned to a commit in `pyproject.toml`, until a release with v4 support is
+  on PyPI.
+
+### Changed
+
+- Orukeet is the default model for new installs, by the maintainer's choice.
+  On the Golos clips GigaAM v3 CTC is more accurate for Russian (7.1% WER
+  against Orukeet's 7.8% on FLEURS-ru, different corpora), and it returns
+  punctuated text; it stays available. An existing `config.yaml` keeps its
+  model.
+
+### Fixed
+
+- A file transcription that had finished, but whose completion event did not
+  reach the window, stayed on its timer until the user pressed cancel. While
+  a run is busy the window now asks the runtime for its outcome every three
+  seconds.
+
 ## 0.2.42 — 2026-11-19
 
 ### Changed
