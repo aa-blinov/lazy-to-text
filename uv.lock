@@ -323,7 +323,7 @@ wheels = [
 
 [[package]]
 name = "lazy-to-text"
-version = "0.2.48"
+version = "0.2.49"
 source = { editable = "." }
 dependencies = [
     { name = "filelock" },

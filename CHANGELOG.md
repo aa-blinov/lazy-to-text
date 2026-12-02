@@ -7,6 +7,26 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.49 — 2026-12-02
+
+### Fixed
+
+- An engine that died on its own stayed dead. The window said it was
+  reconnecting by itself, but nothing started the engine again, so dictation
+  and file transcription stayed off until Restart was pressed, which on one
+  machine was hours later. The shell now starts a dead engine again by itself,
+  up to three times in ten minutes; past that the dialog is left to the person.
+  Restart from the dialog starts the count again.
+
+### Added
+
+- How the engine ended is written to `engine-exits.log`, beside the engine's own
+  log: the exit code or signal and the last lines it printed to stderr. The
+  engine's log stops where the process stops, so a crash in native code used to
+  leave nothing.
+- The engine turns the Python fault handler on, so a crash in native code leaves
+  the Python stacks of every thread in that record.
+
 ## 0.2.48 — 2026-12-02
 
 ### Added
