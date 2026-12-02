@@ -1098,3 +1098,32 @@ def test_a_second_death_during_the_settings_replay_does_not_wedge_recovery(
     backend.change_model("vosk-ru-small", "float16")
     assert _wait_for(lambda: events.count("restarted") >= 2), events
     assert backend.worker_alive()
+
+
+def test_cancel_releases_a_caller_waiting_for_the_worker_to_initialise(patched_subprocess):
+    """A worker that is alive but still initialising holds a file in
+    ``_send_cmd``'s wait for the init event, before any waiter is registered.
+    ``release_waiters`` must end that wait, not leave the caller to its timeout."""
+    import threading
+    import time
+
+    backend = SubprocessBackend(model="x")
+    assert backend.wait_for_worker(timeout=2.0) is True
+    backend._init_event.clear()
+
+    errors = []
+
+    def call():
+        try:
+            backend.transcribe_file("/a.wav", timeout=30)
+        except RuntimeError as exc:
+            errors.append(str(exc))
+
+    caller = threading.Thread(target=call, daemon=True)
+    caller.start()
+    time.sleep(0.2)
+    backend.release_waiters("cancelled")
+    caller.join(3)
+
+    assert not caller.is_alive()
+    assert errors == ["cancelled"]

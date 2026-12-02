@@ -144,6 +144,10 @@ class SubprocessBackend:
         # it is dropped rather than misfiled.
         self._waiters: "dict[int, queue.Queue]" = {}
         self._waiters_lock = threading.Lock()
+        # Bumped by release_waiters, so a caller still waiting for the worker
+        # to finish initialising can be released as well.
+        self._release_gen = 0
+        self._release_reason = "cancelled"
         self._next_seq = 0
         self._progress_callback: Optional[Callable[..., None]] = None
         self._shutdown = False
@@ -578,13 +582,23 @@ class SubprocessBackend:
           the reader, because there is no caller left to hand it to.
         """
         op = cmd[0]
+        gen = self._release_gen
         if not self._ensure_worker(op):
             return None
         if not self._init_event.is_set():
-            if not self._init_event.wait(timeout=timeout):
-                raise RuntimeError(
-                    f"Subprocess worker failed to init within {timeout}s"
-                )
+            # Waited in short slices so release_waiters can end the wait: a
+            # worker that never finishes initialising must not hold a cancelled
+            # file for the whole command timeout.
+            deadline = time.monotonic() + timeout
+            while not self._init_event.wait(timeout=0.5):
+                if self._release_gen != gen:
+                    raise RuntimeError(self._release_reason)
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(
+                        f"Subprocess worker failed to init within {timeout}s"
+                    )
+        if self._release_gen != gen:
+            raise RuntimeError(self._release_reason)
         if self._init_error is not None:
             raise RuntimeError(f"Subprocess init failed: {self._init_error}")
 
@@ -785,6 +799,9 @@ class SubprocessBackend:
         abandoned command is dropped. ``abort`` is the wrong tool here: it
         stops the worker for good, which would end dictation too.
         """
+        with self._waiters_lock:
+            self._release_gen += 1
+            self._release_reason = reason
         self._fail_all_waiters(reason)
 
     def abort(self, reason: str = "cancelled") -> None:
