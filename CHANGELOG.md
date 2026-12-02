@@ -7,6 +7,15 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.45 — 2026-12-02
+
+### Fixed
+
+- Cancel did not stop a file that was still waiting for the dictation worker
+  to finish starting. The wait for the worker's start ran up to ten minutes
+  and cancel never reached it. The wait now ends as soon as the file is
+  cancelled.
+
 ## 0.2.44 — 2026-12-02
 
 ### Fixed
