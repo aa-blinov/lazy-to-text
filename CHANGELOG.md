@@ -7,6 +7,24 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.47 — 2026-12-02
+
+### Changed
+
+- A short file (under 8 MB) is transcribed in the dictation worker at once. It
+  used to wait for a second worker to build its own copy of the model, which on
+  a five-second recording took a minute: two 30-second waits, and then the file
+  ran in the dictation worker anyway. A five-second recording now takes about a
+  second.
+- A longer file gives the second worker 20 seconds to answer before it runs in
+  the dictation worker.
+
+### Added
+
+- While a file is transcribed, the window says what the run is doing next to
+  the timer: "Starting the speech engine…" while the second worker comes up,
+  "Transcribing…" once the file is running.
+
 ## 0.2.46 — 2026-12-02
 
 ### Fixed
