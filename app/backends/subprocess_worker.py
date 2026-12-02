@@ -61,6 +61,13 @@ except Exception:  # pragma: no cover
         return None
 
 
+try:
+    from app.backends._file_progress import set_file_progress_callback as _set_file_progress_callback
+except Exception:  # pragma: no cover
+    def _set_file_progress_callback(_cb):
+        return None
+
+
 if TYPE_CHECKING:  # pragma: no cover
     from multiprocessing.connection import Connection
 
@@ -153,6 +160,13 @@ def _worker_main(child_conn: "Connection") -> None:
         safe_send(("progress", int(current), int(total), str(desc), payload))
 
     _set_progress_callback(_forward_progress)
+
+    # How far a file run has got rides the same pipe: ("file_progress", stage,
+    # fraction). The reader in the parent hands it to whoever started the run.
+    def _forward_file_progress(stage: str, fraction: float) -> None:
+        safe_send(("file_progress", str(stage), float(fraction)))
+
+    _set_file_progress_callback(_forward_file_progress)
 
     # ``backend`` is shared between the main command loop and the
     # status-broadcaster thread; the GIL guarantees atomic

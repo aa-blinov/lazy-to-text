@@ -1127,3 +1127,27 @@ def test_cancel_releases_a_caller_waiting_for_the_worker_to_initialise(patched_s
 
     assert not caller.is_alive()
     assert errors == ["cancelled"]
+
+
+def test_file_progress_from_the_worker_reaches_the_callback(patched_subprocess):
+    """The engine reports how far a file run has got; the worker pushes it as
+    ``("file_progress", stage, fraction)`` and the parent hands it to whoever
+    started the run."""
+    backend = SubprocessBackend(model="x")
+    conn = patched_subprocess["conn_holder"]["conn"]
+
+    received: list = []
+    backend.set_file_progress_callback(lambda stage, fraction: received.append((stage, fraction)))
+
+    conn.push(("file_progress", "diarizing", 0.25))
+
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline and not received:
+        time.sleep(0.01)
+
+    assert received == [("diarizing", 0.25)]
+    backend.set_file_progress_callback(None)
+    conn.push(("file_progress", "diarizing", 0.5))
+    time.sleep(0.1)
+    assert received == [("diarizing", 0.25)], "a removed callback hears nothing"
+    backend.shutdown()

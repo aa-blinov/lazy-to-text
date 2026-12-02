@@ -150,6 +150,8 @@ class SubprocessBackend:
         self._release_reason = "cancelled"
         self._next_seq = 0
         self._progress_callback: Optional[Callable[..., None]] = None
+        # Hears ("stage", fraction) while a file runs in this worker.
+        self._file_progress_callback: Optional[Callable[[str, float], None]] = None
         self._shutdown = False
         # Fast local cache for "which model is currently configured?".
         # The worker knows the same value, but answering it via IPC from the
@@ -311,6 +313,13 @@ class SubprocessBackend:
                             cb(int(msg[1]), int(msg[2]), str(msg[3]))
                     except Exception as exc:  # pragma: no cover
                         log.warning("progress callback raised: %s", exc)
+            elif msg[0] == "file_progress":
+                cb = self._file_progress_callback
+                if cb is not None:
+                    try:
+                        cb(str(msg[1]), float(msg[2]))
+                    except Exception as exc:  # pragma: no cover - progress never fails a run
+                        log.warning("file progress callback raised: %s", exc)
             elif msg[0] == "status_change":
                 # Worker pushes this on every transition of its inner
                 # backend.status() so the parent can answer
@@ -789,6 +798,13 @@ class SubprocessBackend:
         # Worker always forwards via the pipe — we just remember the
         # local callback for the reader thread to invoke.
         self._progress_callback = callback
+
+    def set_file_progress_callback(
+        self, callback: Optional[Callable[[str, float], None]],
+    ) -> None:
+        """Hear how far a file run in this worker has got: ``callback(stage, fraction)``
+        with ``fraction`` from 0 to 1 within the stage. ``None`` stops it."""
+        self._file_progress_callback = callback
 
     def release_waiters(self, reason: str = "cancelled") -> None:
         """Release every caller still waiting on this worker, and keep the worker.

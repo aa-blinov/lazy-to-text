@@ -481,6 +481,38 @@ describe('the screen', () => {
     expect(screen.getByTestId('file-detail').textContent).not.toContain('Starting the speech engine…');
   });
 
+  it('shows the percent next to the stage and on the bar, and keeps the bar indeterminate until there is one', async () => {
+    render(Transcribe);
+    await lib.transcribePath('/a/memo.wav');
+    await waitFor(() => expect(screen.getByTestId('file-progress')).toBeTruthy());
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBeNull();
+
+    handlers['file.progress']({ path: '/a/memo.wav', elapsed: 5, stage: 'diarizing', percent: 18.4 });
+    await waitFor(() => expect(screen.getByTestId('file-detail').textContent).toContain('Finding the speakers… 18%'));
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('18');
+
+    handlers['file.progress']({ path: '/a/memo.wav', elapsed: 9, stage: 'transcribing', percent: 61 });
+    await waitFor(() => expect(screen.getByTestId('file-detail').textContent).toContain('Transcribing… 61%'));
+  });
+
+  it('never moves the bar back, whatever the runtime reports next', async () => {
+    await lib.transcribePath('/a/memo.wav');
+    handlers['file.progress']({ path: '/a/memo.wav', elapsed: 8, stage: 'transcribing', percent: 70 });
+    handlers['file.progress']({ path: '/a/memo.wav', elapsed: 9, stage: 'decoding', percent: 3 });
+    expect(get(lib.run).percent).toBe(70);
+    handlers['file.progress']({ path: '/a/memo.wav', elapsed: 10, stage: 'transcribing', percent: null });
+    expect(get(lib.run).percent).toBe(70);
+    expect(get(lib.run).stage).toBe('transcribing');
+  });
+
+  it('removes the bar when the run ends', async () => {
+    render(Transcribe);
+    await lib.transcribePath('/a/memo.wav');
+    await waitFor(() => expect(screen.getByTestId('file-progress')).toBeTruthy());
+    handlers['file.done']({ path: '/a/memo.wav', text: 'hi', elapsed: 1 });
+    await waitFor(() => expect(screen.queryByTestId('file-progress')).toBeNull());
+  });
+
   it('shows the editable transcript with Copy and Save, and copies what is on screen', async () => {
     const writeText = vi.fn(async () => true);
     window.l2t = { clipboard: { writeText } };

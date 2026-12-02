@@ -119,3 +119,31 @@ def test_a_recording_too_short_to_hold_a_frame_has_no_turns(tmp_path):
     diarizer._lock = threading.Lock()
 
     assert diarizer.diarize(np.zeros(10, dtype=np.float32)) == []
+
+
+def test_diarize_reports_progress_from_the_start_to_the_end():
+    """The first share of the work is finding the speech, the rest is the voice
+    of each turn; the reports rise and the last one is the end."""
+    from threading import Lock
+
+    diarizer = d.Diarizer.__new__(d.Diarizer)
+    diarizer._lock = Lock()
+    diarizer.cluster_threshold = 0.5
+    turns = [d.Turn(0, 3, 0), d.Turn(3, 6, 1)]
+
+    def fake_turns(samples, progress=None):
+        if progress is not None:
+            progress(0.5)
+            progress(1.0)
+        return turns
+
+    diarizer._turns = fake_turns
+    voices = iter([np.array([1.0, 0.0]), np.array([0.0, 1.0])])
+    diarizer._embed = lambda chunk: next(voices)
+
+    reports: list = []
+    diarizer.diarize(np.zeros(6 * d.SAMPLE_RATE, dtype=np.float32), progress=reports.append)
+
+    assert reports == sorted(reports)
+    assert reports[0] == pytest.approx(0.35) and reports[-1] == pytest.approx(1.0)
+    assert any(abs(r - 0.7) < 1e-9 for r in reports), "finding the speech ends at its share"

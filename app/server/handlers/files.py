@@ -25,6 +25,49 @@ _PROGRESS_S = 1.0
 #: would otherwise hold the dictation for minutes.
 _BACKGROUND_MIN_BYTES = 8 * 1024 * 1024
 
+#: Where each stretch of a file run sits on the one bar, in percent, keyed by
+#: whether the run is split by speakers. The engine reports how far it is within
+#: a stretch; these are the shares the stretches take of the whole, taken from
+#: the time they cost on an eleven-minute recording (about 1 s to read it, 6 s to
+#: find four speakers, 19 s to recognise the speech). They are a layout for the
+#: bar, not a promise: a slower machine stretches the whole run, not one share.
+_BAR_SHARES: Dict[bool, Dict[str, tuple]] = {
+    False: {"decoding": (0, 5), "transcribing": (5, 100)},
+    True: {"decoding": (0, 4), "diarizing": (4, 28), "transcribing": (28, 100)},
+}
+
+
+class _RunBar:
+    """What a file run is doing now, and where it stands on the one bar.
+
+    ``stage`` is ``"starting"`` while a second worker comes up and then the
+    stretch the engine reports (``decoding``, ``diarizing``, ``transcribing``).
+    ``percent`` is ``None`` until the engine reports, and it never moves back:
+    a run that falls back to the dictation worker restarts its stretches, and
+    the bar must not rewind what the person has already seen.
+    """
+
+    def __init__(self, diarize: bool, stage: str) -> None:
+        self.diarize = bool(diarize)
+        self.stage = stage
+        self.percent: Optional[float] = None
+
+    def report(self, stage: str, fraction: float) -> None:
+        self.stage = stage
+        place = _bar_percent(stage, fraction, self.diarize)
+        if place is not None:
+            self.percent = max(self.percent or 0.0, place)
+
+
+def _bar_percent(stage: str, fraction: float, diarize: bool) -> Optional[float]:
+    """The place on the one bar of ``fraction`` of ``stage``, or ``None`` for a
+    stage that has no share (a worker still starting)."""
+    share = _BAR_SHARES[bool(diarize)].get(stage)
+    if share is None:
+        return None
+    low, high = share
+    return low + (high - low) * max(0.0, min(1.0, fraction))
+
 #: How many file runs the handler remembers. A run that finishes while no
 #: window is listening (a reload, a reconnect after sleep) is read back from
 #: here with ``files.results``; the oldest run is forgotten first.
@@ -219,13 +262,13 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         runner = None
     # What the run is doing now, for the window: "starting" while the second
     # worker comes up, "transcribing" once the file is running.
-    stage = {"value": "starting" if runner is not None else "transcribing"}
+    bar = _RunBar(diarize, "starting" if runner is not None else "transcribing")
 
     def tick() -> None:
         while not done.wait(_PROGRESS_S):
             bus.emit("file.progress", {
                 "path": path, "elapsed": time.monotonic() - started,
-                "stage": stage["value"],
+                "stage": bar.stage, "percent": bar.percent,
             })
 
     def work() -> Any:
@@ -235,7 +278,8 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
             try:
                 return runner.transcribe_file(
                     path, diarize=diarize, speaker_label=label.strip(), speakers=speakers,
-                    on_stage=lambda value: stage.update(value=value),
+                    on_stage=lambda value: setattr(bar, "stage", value),
+                    on_progress=bar.report,
                 )
             except BackgroundUnavailable as exc:
                 # The second worker could not be had: the file still gets
@@ -244,13 +288,20 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
                     "The background worker is unavailable (%s); transcribing "
                     "%s in the main one.", exc, os.path.basename(path),
                 )
-        stage["value"] = "transcribing"
+        bar.stage = "transcribing"
         main_state["in_main"] = True
-        if diarize:
-            return backend.transcribe_file(
-                path, diarize=True, speaker_label=label.strip(), speakers=speakers,
-            )
-        return backend.transcribe_file(path)
+        listen = getattr(backend, "set_file_progress_callback", None)
+        if listen is not None:
+            listen(bar.report)
+        try:
+            if diarize:
+                return backend.transcribe_file(
+                    path, diarize=True, speaker_label=label.strip(), speakers=speakers,
+                )
+            return backend.transcribe_file(path)
+        finally:
+            if listen is not None:
+                listen(None)
 
     def run_it() -> None:
         from app.backends.background_runner import FileCancelled
@@ -301,7 +352,9 @@ def transcribe(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 
     # The first progress goes out before the run starts, so a run that ends at
     # once cannot announce its end ahead of its beginning.
-    bus.emit("file.progress", {"path": path, "elapsed": 0.0, "stage": stage["value"]})
+    bus.emit("file.progress", {
+        "path": path, "elapsed": 0.0, "stage": bar.stage, "percent": None,
+    })
     threading.Thread(target=tick, daemon=True, name="transcribe-file-tick").start()
     threading.Thread(target=run_and_forget, daemon=True, name="transcribe-file").start()
     return {"started": True, "path": path, "size": size}

@@ -2110,6 +2110,68 @@ def test_transcribe_file_chunks_a_long_recording(monkeypatch, tmp_path):
     assert sum(seen) == 60 * 16000, "чанки не покрывают файл целиком"
 
 
+def test_transcribe_file_reports_how_far_it_has_got(monkeypatch, tmp_path):
+    """The window shows a bar for a file run: decoding first, then the recognition
+    of each slice, ending at 1. The reports are the engine's, so a number on the
+    screen is slices done over slices there are, not a guess from the clock."""
+    _install_fake_soundfile(monkeypatch)
+    _install_fake_onnx_asr(monkeypatch, recognize_fn=lambda audio, **_k: "chunk")
+
+    from app.backends._file_progress import set_file_progress_callback
+    from app.backends.onnx_backend import OnnxAsrBackend
+
+    backend = OnnxAsrBackend(model="x", device="cpu")
+    backend.load()
+    _wait(lambda: backend.status() == "ready")
+
+    import numpy as np
+    import app.backends.onnx_backend as mod
+
+    monkeypatch.setattr(mod, "_decode_audio_file", lambda _p: np.zeros(60 * 16000, dtype=np.float32))
+    reports: list = []
+    set_file_progress_callback(lambda stage, fraction: reports.append((stage, fraction)))
+    try:
+        (tmp_path / "long.wav").write_bytes(b"")
+        backend.transcribe_file(str(tmp_path / "long.wav"))
+    finally:
+        set_file_progress_callback(None)
+
+    stages = [stage for stage, _ in reports]
+    assert stages[0] == "decoding" and stages[-1] == "transcribing"
+    decoding = [f for stage, f in reports if stage == "decoding"]
+    assert decoding == [0.0, 1.0]
+    transcribing = [f for stage, f in reports if stage == "transcribing"]
+    assert len(transcribing) == 3, "one report for each 25 s slice of a minute"
+    assert transcribing == sorted(transcribing) and transcribing[-1] == 1.0
+
+
+def test_a_progress_callback_that_raises_never_fails_the_run():
+    from app.backends._file_progress import report_file_progress, set_file_progress_callback
+
+    def broken(stage, fraction):
+        raise RuntimeError("the window is gone")
+
+    set_file_progress_callback(broken)
+    try:
+        report_file_progress("transcribing", 0.5)  # must not raise
+    finally:
+        set_file_progress_callback(None)
+
+
+def test_a_fraction_is_kept_between_zero_and_one():
+    from app.backends._file_progress import report_file_progress, set_file_progress_callback
+
+    seen: list = []
+    set_file_progress_callback(lambda stage, fraction: seen.append(fraction))
+    try:
+        report_file_progress("x", -3)
+        report_file_progress("x", 9)
+    finally:
+        set_file_progress_callback(None)
+
+    assert seen == [0.0, 1.0]
+
+
 def test_the_ort_logger_is_not_left_silenced_for_the_process(monkeypatch):
     """``set_default_logger_severity`` is process-global with no scoped form.
 

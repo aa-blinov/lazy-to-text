@@ -387,7 +387,7 @@ class _Runner:
         self.cancelled = False
 
     def transcribe_file(self, path, diarize=False, speaker_label="Speaker", speakers=None,
-                        on_stage=None):
+                        on_stage=None, on_progress=None):
         self.calls.append((path, diarize, speaker_label))
         if on_stage is not None:
             on_stage("starting")
@@ -487,3 +487,65 @@ def test_the_run_reports_which_stage_it_is_in(sub, big_audio, audio):
     files.transcribe(_rt(_Backend()), {"path": audio})
     short = [d["stage"] for n, d in _events_until_done(sub) if n == "file.progress"]
     assert short == ["transcribing"]
+
+
+# ---- progress in percent -----------------------------------------------------
+
+
+def test_the_bar_is_laid_out_over_the_stretches_of_the_run():
+    assert files._bar_percent("decoding", 0.0, False) == 0
+    assert files._bar_percent("transcribing", 1.0, False) == 100
+    assert files._bar_percent("diarizing", 0.5, True) == 16
+    assert files._bar_percent("transcribing", 0.0, True) == 28
+    assert files._bar_percent("diarizing", 0.5, False) is None, "no diarizing share without speakers"
+    assert files._bar_percent("starting", 0.5, False) is None
+    assert files._bar_percent("transcribing", 7.0, False) == 100, "a fraction is clamped"
+
+
+def test_the_bar_never_moves_back():
+    """A run that falls back restarts its stretches; the bar must not rewind."""
+    bar = files._RunBar(False, "starting")
+    assert bar.percent is None
+
+    bar.report("transcribing", 0.8)
+    high = bar.percent
+    bar.report("decoding", 0.1)
+
+    assert bar.percent == high
+    assert bar.stage == "decoding", "the stage still follows the engine"
+
+
+def test_a_stage_without_a_share_keeps_the_bar_where_it_was():
+    bar = files._RunBar(False, "starting")
+    bar.report("transcribing", 0.5)
+    before = bar.percent
+
+    bar.report("starting", 0.0)
+
+    assert bar.percent == before
+
+
+class _ReportingBackend(_Backend):
+    """Reports through the hook the handler installs, as the engine does."""
+
+    def __init__(self):
+        super().__init__(text="done")
+        self.hook = "unset"
+        self.during = None
+
+    def set_file_progress_callback(self, callback):
+        self.hook = callback
+
+    def transcribe_file(self, path, diarize=False, speaker_label="Speaker", speakers=None):
+        self.during = self.hook
+        return "done"
+
+
+def test_the_handler_listens_for_progress_only_while_the_file_runs(sub, audio):
+    backend = _ReportingBackend()
+
+    files.transcribe(_rt(backend), {"path": audio})
+    _collect(sub, {"file.done"})
+
+    assert callable(backend.during), "the engine's reports must have somewhere to go"
+    assert backend.hook is None, "the hook is removed when the run ends"

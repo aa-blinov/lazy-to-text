@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { PageHeader, EmptyState, Button, Notice, Spinner, Checkbox, TextField, Select, FieldControl, tooltip } from '@monos/ui';
+  import { PageHeader, EmptyState, Button, Notice, Spinner, Progress, Checkbox, TextField, Select, FieldControl, tooltip } from '@monos/ui';
   import { FileAudio, Upload } from 'lucide-svelte';
   import { t } from '../lib/i18n.js';
   import { state as engineState, modelLoaded } from '../lib/backend.js';
@@ -27,10 +27,16 @@
   // The line under the file name: what is happening while busy, the facts
   // once there is a result, and "Failed" when a run ended in an error.
   $: turns = hasText && $run.diarized ? parseTurns($run.text) : null;
+  // What the run is doing now, and how far it has got on the one bar. With no
+  // report yet (a worker still starting) the bar is indeterminate.
+  $: percent = $run.percent == null ? null : Math.min(100, Math.round($run.percent));
+  $: stageText = (
+    { starting: $t('Starting the speech engine…'), decoding: $t('Reading the file…'), diarizing: $t('Finding the speakers…') }
+  )[$run.stage] || $t('Transcribing…');
   $: detail = ready
     ? $t('Ready to convert')
     : busy
-    ? [$run.stage === 'starting' ? $t('Starting the speech engine…') : $t('Transcribing…'), formatSize($run.size), $run.elapsed >= 1 ? formatElapsed($run.elapsed) : '', $run.diarized ? bySpeakersLabel($run) : '']
+    ? [percent === null ? stageText : `${stageText} ${percent}%`, formatSize($run.size), $run.elapsed >= 1 ? formatElapsed($run.elapsed) : '', $run.diarized ? bySpeakersLabel($run) : '']
         .filter(Boolean).join(', ')
     : $run.phase === 'error'
       ? $t('Failed')
@@ -135,6 +141,11 @@
           <Button variant="text" size="sm" on:click={clearRun}>{$t('Clear')}</Button>
         {/if}
       </div>
+      {#if busy}
+        <div class="mt-3" data-testid="file-progress">
+          <Progress value={percent ?? 0} indeterminate={percent === null} label={$t('Transcription progress')} />
+        </div>
+      {/if}
     {/if}
   </div>
 

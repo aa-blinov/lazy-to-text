@@ -27,6 +27,7 @@ The module imports no UI toolkit and loads the two models only when a
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
@@ -308,8 +309,12 @@ class Diarizer:
         self._embedding = ort.InferenceSession(str(self.embedding_path), options, providers=providers)
         self._lock = Lock()
 
-    def _frames(self, samples: np.ndarray) -> list[tuple[int, int]]:
-        """Per-frame (sample position, local speaker) — ``-1`` for silence."""
+    def _frames(
+        self, samples: np.ndarray, progress: Callable[[float], None] | None = None,
+    ) -> list[tuple[int, int]]:
+        """Per-frame (sample position, local speaker) — ``-1`` for silence.
+
+        ``progress`` hears how much of the recording has been looked at, 0 to 1."""
         waveform = samples[None, :].astype(np.float32)
         window = int(_WINDOW_SECONDS * SAMPLE_RATE)
         overlap = int(_OVERLAP_SECONDS * SAMPLE_RATE)
@@ -321,16 +326,21 @@ class Diarizer:
             waveform = np.pad(waveform, ((0, 0), (0, window - waveform.shape[1])))
         encoded = self._vad._encode(waveform, window, overlap)
         frames: list[tuple[int, int]] = []
+        total = max(1, waveform.shape[1])
         for begin, block in self._vad._decode((batch[0] for batch in encoded), window, overlap):
+            if progress is not None:
+                progress(min(1.0, begin / total))
             for index, row in enumerate(block):
                 position = begin + (index - 1) * _STRIDE + _RECEPTIVE_FIELD + _OFFSET
                 speaker = -1 if row[0] >= _SPEECH_THRESHOLD else int(np.argmax(row[1:4]))
                 frames.append((position, speaker))
         return frames
 
-    def _turns(self, samples: np.ndarray) -> list[Turn]:
+    def _turns(
+        self, samples: np.ndarray, progress: Callable[[float], None] | None = None,
+    ) -> list[Turn]:
         turns: list[Turn] = []
-        for position, speaker in self._frames(samples):
+        for position, speaker in self._frames(samples, progress):
             if turns and turns[-1].speaker == speaker:
                 turns[-1] = Turn(turns[-1].start, position / SAMPLE_RATE, speaker)
             else:
@@ -343,19 +353,32 @@ class Diarizer:
         # Without CMN the same voice's turns drift apart and one speaker splits into several.
         return self._embedding.run(["embedding"], {"x": _cmn(features)})[0][0]
 
-    def diarize(self, samples: np.ndarray, speakers: int | None = None) -> list[Turn]:
+    def diarize(
+        self, samples: np.ndarray, speakers: int | None = None,
+        progress: Callable[[float], None] | None = None,
+    ) -> list[Turn]:
         """Return the speaker turns of a 16 kHz mono recording, or ``[]`` when
-        there is no speech. ``speakers`` fixes the number of voices."""
+        there is no speech. ``speakers`` fixes the number of voices.
+
+        ``progress`` hears how far the work has got, 0 to 1: the first share is
+        finding the speech, the rest is the voice of each turn."""
         if len(samples) < _RECEPTIVE_FIELD:
             return []
+        # Finding the speech reads the whole recording; embedding then costs per turn.
+        found_share = 0.7
         with self._lock:
-            turns = self._turns(samples)
+            turns = self._turns(
+                samples, (lambda f: progress(f * found_share)) if progress else None,
+            )
             long_enough = [t for t in turns if (t.end - t.start) >= _MIN_EMBED_SECONDS]
             if not long_enough:
                 return []
-            embeddings = np.asarray(
-                [self._embed(samples[int(t.start * SAMPLE_RATE) : int(t.end * SAMPLE_RATE)]) for t in long_enough]
-            )
+            vectors = []
+            for index, t in enumerate(long_enough):
+                vectors.append(self._embed(samples[int(t.start * SAMPLE_RATE) : int(t.end * SAMPLE_RATE)]))
+                if progress is not None:
+                    progress(found_share + (1.0 - found_share) * (index + 1) / len(long_enough))
+            embeddings = np.asarray(vectors)
             labels = cluster_embeddings(embeddings, self.cluster_threshold, speakers)
             # A fragment is judged by its seconds of speech, not by how many speakers
             # the clustering produced: a count gate let nine labels through as a

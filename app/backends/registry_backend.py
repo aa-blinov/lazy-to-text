@@ -292,6 +292,14 @@ class RegistryBackend:
         except AttributeError:
             pass
 
+    def set_file_progress_callback(
+        self, callback: Optional[Callable[[str, float], None]],
+    ) -> None:
+        """In this process the engine reports through a module-level hook."""
+        from app.backends._file_progress import set_file_progress_callback
+
+        set_file_progress_callback(callback)
+
     # ---- helpers ------------------------------------------------------------
 
     def _resolve_for(

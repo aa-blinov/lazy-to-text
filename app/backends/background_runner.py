@@ -70,15 +70,20 @@ class BackgroundTranscriber:
         self, path: str, diarize: bool = False, speaker_label: str = "Speaker",
         speakers: Optional[int] = None,
         on_stage: Optional[Callable[[str], None]] = None,
+        on_progress: Optional[Callable[[str, float], None]] = None,
     ) -> Optional[str]:
         """``on_stage`` hears ``"starting"`` while the worker comes up and
-        ``"transcribing"`` once the file is running in it."""
+        ``"transcribing"`` once the file is running in it. ``on_progress``
+        hears ``(stage, fraction)`` from the engine while the file runs."""
         epoch = self._epoch
         if on_stage is not None:
             on_stage("starting")
         worker = self._acquire(epoch)
         if on_stage is not None:
             on_stage("transcribing")
+        listen = getattr(worker, "set_file_progress_callback", None)
+        if on_progress is not None and listen is not None:
+            listen(on_progress)
         try:
             return worker.transcribe_file(
                 path, diarize=diarize, speaker_label=speaker_label, speakers=speakers,
@@ -89,6 +94,11 @@ class BackgroundTranscriber:
                 raise FileCancelled("cancelled") from None
             raise
         finally:
+            if on_progress is not None and listen is not None:
+                try:
+                    listen(None)
+                except Exception:  # pragma: no cover - the worker may be gone
+                    pass
             self._release()
 
     def cancel(self) -> bool:

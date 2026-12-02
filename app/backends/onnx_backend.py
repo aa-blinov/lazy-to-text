@@ -46,6 +46,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from app.backends._file_progress import report_file_progress
 from app.backends._progress import report_progress, set_progress_callback
 from app.backends.base import TranscriptionError
 from app.inference_settings import InferenceSettings, ParakeetInferenceSettings
@@ -621,12 +622,14 @@ class OnnxAsrBackend:
                 return None
             model = self._model
 
+        report_file_progress("decoding", 0.0)
         audio = _decode_audio_file(path)
         if audio is None:
             raise TranscriptionError(
                 f"Could not read audio from {os.path.basename(path)} — "
                 f"neither libsndfile nor ffmpeg could decode it"
             )
+        report_file_progress("decoding", 1.0)
 
         kwargs = self._language_kwargs()
         chunk = _chunk_samples_for(self._model_name)
@@ -638,7 +641,10 @@ class OnnxAsrBackend:
                 )
                 if text is not None:
                     return text
-            return _transcribe_chunked(model, audio, kwargs, chunk)
+            return _transcribe_chunked(
+                model, audio, kwargs, chunk,
+                progress=lambda fraction: report_file_progress("transcribing", fraction),
+            )
         except TranscriptionError:
             raise
         except Exception as exc:
@@ -1288,7 +1294,8 @@ def _transcribe_adaptive(model, chunk: np.ndarray, kwargs: dict) -> Optional[str
 
 
 def _transcribe_chunked(
-    model, buf: np.ndarray, kwargs: dict, chunk_samples: int = _CHUNK_SAMPLES
+    model, buf: np.ndarray, kwargs: dict, chunk_samples: int = _CHUNK_SAMPLES,
+    progress: Optional[Callable[[float], None]] = None,
 ) -> Optional[str]:
     """Feed ``buf`` through the model in slices of at most ``chunk_samples``
     and join what came back with a space.
@@ -1308,7 +1315,10 @@ def _transcribe_chunked(
     if len(buf) < _MIN_MODEL_SAMPLES:
         buf = np.pad(buf, (0, _MIN_MODEL_SAMPLES - len(buf)))
     if len(buf) <= chunk_samples:
-        return _transcribe_adaptive(model, buf, kwargs)
+        text = _transcribe_adaptive(model, buf, kwargs)
+        if progress is not None:
+            progress(1.0)
+        return text
 
     parts: list[str] = []
     start = 0
@@ -1318,6 +1328,8 @@ def _transcribe_chunked(
         if text:
             parts.append(text)
         start = end
+        if progress is not None:
+            progress(start / len(buf))
     return " ".join(parts) or None
 
 
@@ -1338,7 +1350,9 @@ def _diarize(audio: np.ndarray, speakers: Optional[int] = None) -> list:
         )
     from app import background
 
-    return Diarizer(*located, threads=background.thread_budget(4)).diarize(audio, speakers)
+    return Diarizer(*located, threads=background.thread_budget(4)).diarize(
+        audio, speakers, progress=lambda fraction: report_file_progress("diarizing", fraction),
+    )
 
 
 def _transcribe_by_speaker(
@@ -1358,12 +1372,17 @@ def _transcribe_by_speaker(
         return None
     numbers: dict[int, int] = {}
     blocks: list[str] = []
-    for turn in turns:
-        first = max(0, int(turn.start * 16_000))
-        last = min(len(audio), int(turn.end * 16_000))
+    # How far the recognition has got is the speech done over the speech there
+    # is, not the turns done over the turns: one turn can be two minutes long.
+    spans = [(max(0, int(t.start * 16_000)), min(len(audio), int(t.end * 16_000))) for t in turns]
+    total = sum(max(0, last - first) for first, last in spans) or 1
+    done = 0
+    for turn, (first, last) in zip(turns, spans):
         if last <= first:
             continue
         text = _transcribe_chunked(model, audio[first:last], kwargs, chunk_samples)
+        done += last - first
+        report_file_progress("transcribing", done / total)
         if not text:
             continue
         number = numbers.setdefault(turn.speaker, len(numbers) + 1)
