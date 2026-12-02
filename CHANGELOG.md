@@ -7,6 +7,16 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.46 — 2026-12-02
+
+### Fixed
+
+- Cancel during the start of the background worker did not cancel the file.
+  The cancel ended the starting worker, its failed start was read as a worker
+  that could not be had, and the file fell back to the dictation worker and
+  ran to the end. A cancel that lands while the worker starts now cancels
+  the file.
+
 ## 0.2.45 — 2026-12-02
 
 ### Fixed
