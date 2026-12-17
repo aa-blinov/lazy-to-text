@@ -7,7 +7,7 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
-## 0.2.50 - 2026-12-18
+## 0.2.51 - 2026-12-18
 
 ### Added
 
@@ -32,6 +32,8 @@ Release assets and their exact sizes are on the
 - `onnx-asr` moved to the v0.13.0 release with the new model and VAD loaders,
   and the local model path is passed with an empty subfolder so flat model
   directories resolve consistently.
+- The desktop lockfile is back in sync with `package.json`, so a clean
+  `npm ci` reproduces the dependency tree on every platform.
 
 ## 0.2.49 - 2026-12-02
 
