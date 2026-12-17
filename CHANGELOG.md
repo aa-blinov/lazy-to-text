@@ -7,6 +7,31 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.52 - 2026-12-18
+
+### Fixed
+
+- Selecting an INT8 or FP16 card that shares its repository and loader id with
+  a full-precision sibling now actually reloads at the new precision instead of
+  keeping the old session running with the new card shown as active.
+- The capsule no longer loses a delivery outcome that arrives before its
+  lazily created page has subscribed to the event stream; it reads the recent
+  `delivery` event from `app.last_events` and shows it for the rest of its
+  visible window.
+- VAD loading and downloading run off the worker command loop, so a slow
+  first-use VAD download no longer holds up transcription, cancellation or
+  model switching.
+- Downloaded status is tracked per card rather than per repository: a
+  quantized GigaAM v4 or Multilingual v2 card no longer makes its sibling
+  precisions appear downloaded, and deleting an absent sibling is refused.
+- VAD model switches and the on/off switch are pushed latest-wins in order,
+  instead of racing independent threads to the worker.
+- A VAD transfer no longer drives the speech model's download progress bar,
+  and the VAD session now honours the background worker's thread budget and
+  CPU provider.
+- The model manifest is parsed once per process instead of on every card
+  cache check.
+
 ## 0.2.51 - 2026-12-18
 
 ### Added

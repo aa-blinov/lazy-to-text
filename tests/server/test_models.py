@@ -270,6 +270,32 @@ def test_a_refused_switch_puts_the_config_back(disk):
     assert rt.config.data["whisper"]["compute_type"] == "float16"
 
 
+def test_vad_pushes_collapse_to_the_latest_and_keep_order():
+    rt = _rt()
+    started = threading.Event()
+    release = threading.Event()
+    seen = []
+
+    class _SlowBackend:
+        def set_vad(self, enabled, model):
+            seen.append((enabled, model))
+            if len(seen) == 1:
+                started.set()
+                release.wait(2)
+
+    rt.backend = _SlowBackend()
+    models.push_vad(rt, True, "silero")
+    assert started.wait(1)
+    models.push_vad(rt, False, "ten-vad")
+    models.push_vad(rt, True, "gigaam-vad")
+    release.set()
+    deadline = time.monotonic() + 2
+    while len(seen) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    assert seen == [(True, "silero"), (True, "gigaam-vad")]
+
+
 def test_an_unknown_alias_and_a_missing_stack_have_their_own_codes(disk):
     with pytest.raises(rpc.RpcError) as err:
         models.select(_rt(), {"alias": "nope"})

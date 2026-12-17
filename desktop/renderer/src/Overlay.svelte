@@ -5,8 +5,9 @@
   // idle milliseconds after reporting delivery) and is cancelled by a new
   // recording.
   import { onMount, onDestroy } from 'svelte';
+  import { get } from 'svelte/store';
   import { start, refresh, snapshot, state, phase, level } from './lib/backend.js';
-  import { subscribe } from './lib/rpc.js';
+  import { call, subscribe } from './lib/rpc.js';
   import { t, language, normaliseLanguage, translateRuntime } from './lib/i18n.js';
   import { applyTheme, normalisePalette, watchSystemTheme } from './lib/theme.js';
   import LevelMeter from './components/LevelMeter.svelte';
@@ -44,6 +45,12 @@
     delivery = null;
   }
 
+  function showDelivery(data, visibleMs = DELIVERY_VISIBLE_MS) {
+    delivery = data;
+    clearTimeout(deliveryTimer);
+    deliveryTimer = setTimeout(() => (delivery = null), Math.max(0, visibleMs));
+  }
+
   function beginClock() {
     if (ticker) return;
     startedAt = Date.now();
@@ -61,15 +68,25 @@
     // The window is a fixed size, so the capsule is not part of the interface
     // text scale (boot.js skips it on this page; this covers a size already set).
     document.documentElement.style.fontSize = '';
-    start().catch(() => {});
+    // The capsule window is created on the outcome event itself, so the
+    // delivery can fire before this page has its event stream open. Recover
+    // a fresh last outcome once the connection is up; a recording that has
+    // already begun supersedes it.
+    start()
+      .then(async () => {
+        const events = await call('app.last_events');
+        const last = events?.events?.delivery;
+        if (!last || get(state) === 'recording') return;
+        const ageMs = Date.now() - Number(last.at) * 1000;
+        if (ageMs >= 0 && ageMs < DELIVERY_VISIBLE_MS) {
+          showDelivery(last.data, DELIVERY_VISIBLE_MS - ageMs);
+        }
+      })
+      .catch(() => {});
     const stopWatch = watchSystemTheme(() => applyTheme(ui.theme || 'system', normalisePalette(ui.palette)));
     unsubscribe = [
       stopWatch,
-      subscribe('delivery', (d) => {
-        delivery = d;
-        clearTimeout(deliveryTimer);
-        deliveryTimer = setTimeout(() => (delivery = null), DELIVERY_VISIBLE_MS);
-      }),
+      subscribe('delivery', (d) => showDelivery(d)),
     ];
   });
 

@@ -683,6 +683,25 @@ def test_change_model_reloads_when_load_id_changes_on_same_canonical(monkeypatch
     assert fake_module.load_model.call_args.args[0] == "decoder-b"
 
 
+def test_change_model_reloads_when_precision_changes_on_the_same_graph(monkeypatch):
+    """Quantized cards share the canonical repo and load id with their
+    full-precision sibling. Switching between them must reload the
+    session at the new precision instead of keeping the old one."""
+    fake_module, _ = _install_fake_onnx_asr(monkeypatch)
+
+    from app.backends.onnx_backend import OnnxAsrBackend
+
+    backend = OnnxAsrBackend(model="same-graph")
+    backend.load()
+    assert _wait(lambda: backend.status() == "ready")
+    fake_module.load_model.reset_mock()
+
+    backend.change_model("same-graph", compute_type="int8")
+    assert _wait(lambda: backend.status() == "ready")
+    fake_module.load_model.assert_called_once()
+    assert fake_module.load_model.call_args.kwargs.get("quantization") == "int8"
+
+
 # ---- Transcription ---------------------------------------------------------
 
 

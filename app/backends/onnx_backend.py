@@ -414,21 +414,26 @@ class OnnxAsrBackend:
         with self._lock:
             if self._shutdown:
                 return
+            # The card being switched to owns the precision too: the mirror
+            # holds each card at the one its compute_type names. Quantized
+            # cards share the canonical repository and load_id with their
+            # full-precision sibling, so a name-only check would leave the
+            # old session running while the UI claims the new precision.
+            new_quantization = (
+                effective_quantization(model, quantization_for(compute_type))
+                if compute_type is not None
+                else effective_quantization(model, self._quantization)
+            )
             if (
                 model == self._model_name
                 and requested_load_id == self._load_id
+                and new_quantization == self._quantization
                 and self._status == "ready"
             ):
                 return
             self._model_name = model
             self._load_id = requested_load_id
-            # The card being switched to owns the precision too: the mirror
-            # holds each card at the one its compute_type names.
-            if compute_type is not None:
-                self._quantization = effective_quantization(
-                    model, quantization_for(compute_type))
-            else:
-                self._quantization = effective_quantization(model, self._quantization)
+            self._quantization = new_quantization
             if prefer_cpu_provider is not None:
                 self._prefer_cpu_provider = bool(prefer_cpu_provider)
             # The card being switched to owns the auto language, so
@@ -478,16 +483,24 @@ class OnnxAsrBackend:
         try:
             import onnx_asr  # type: ignore[import]
 
-            log.info("Loading the %s VAD (first use downloads it)", spec.label)
-            path = ensure_model_downloaded(spec.repo, spec.id, None)
-            vad = onnx_asr.load_vad(spec.id, path)
+            log.info("Loading %s (first use downloads it)", spec.label)
+            # The VAD download must not drive the model-transfer progress
+            # event: while idle that bar belongs to the active speech model.
+            path = ensure_model_downloaded(spec.repo, spec.id, None, report=False)
+            ask = {"providers": ["CPUExecutionProvider"]}
+            from app import background
+
+            options = background.session_options()
+            if options is not None:
+                ask["sess_options"] = options
+            vad = onnx_asr.load_vad(spec.id, path, **ask)
         except Exception as exc:
             log.warning("Could not load the %s VAD: %s", spec.label, exc, exc_info=True)
             return
         with self._lock:
             if self._vad_model == model_id and self._vad_enabled:
                 self._vad = vad
-        log.info("%s VAD ready", spec.label)
+        log.info("%s ready", spec.label)
 
     def update_inference_settings(self, settings) -> None:
         """Apply a new settings bundle.  Effect is per-call: the next

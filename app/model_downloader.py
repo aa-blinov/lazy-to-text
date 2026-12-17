@@ -9,6 +9,7 @@ import os
 import shutil
 import urllib.parse
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -30,7 +31,14 @@ class _CorruptDownload(IOError):
     """A file arrived with the wrong size or hash."""
 
 
+@lru_cache(maxsize=1)
 def _manifest() -> dict:
+    """The bundled mirror manifest, parsed once per process.
+
+    Callers treat it as read-only; the cache is what keeps the cache-card
+    checks from re-parsing the whole file for every card on every state
+    query.
+    """
     path = Path(__file__).with_name("model_manifest.json")
     with path.open("r", encoding="utf-8") as stream:
         return json.load(stream)
@@ -140,6 +148,7 @@ def ensure_model_downloaded(
     quantization: Optional[str],
     *,
     cancelled: Optional[Callable[[], bool]] = None,
+    report: bool = True,
 ) -> Path:
     """Fetch and verify one model snapshot, returning its local directory.
 
@@ -193,7 +202,7 @@ def ensure_model_downloaded(
         if (target.is_file() and target.stat().st_size == expected_size
                 and _hash_file(target, cancelled) == expected_hash):
             done += expected_size
-            _report(done, total, item["path"])
+            _report(done, total, item["path"], enabled=report)
             continue
         # Already in the snapshot from an earlier download (and still the right
         # bytes): nothing to fetch, nothing to move.
@@ -201,7 +210,7 @@ def ensure_model_downloaded(
         if (placed.is_file() and placed.stat().st_size == expected_size
                 and _hash_file(placed, cancelled) == expected_hash):
             done += expected_size
-            _report(done, total, item["path"])
+            _report(done, total, item["path"], enabled=report)
             continue
 
         partial = target.with_name(target.name + ".part")
@@ -248,7 +257,7 @@ def ensure_model_downloaded(
                             raise _CorruptDownload(
                                 f"Downloaded more than expected for {item['path']}"
                             )
-                        _report(done + received, total, item["path"])
+                        _report(done + received, total, item["path"], enabled=report)
             if received != expected_size:
                 raise _CorruptDownload(
                     f"Downloaded size mismatch for {item['path']}: "
@@ -290,6 +299,7 @@ def _variant_key(load_id: str, quantization: Optional[str]) -> str:
     return f"{safe}-{precision}"
 
 
-def _report(current: int, total: int, desc: str) -> None:
-    report_progress(current, total, desc)
+def _report(current: int, total: int, desc: str, enabled: bool = True) -> None:
+    if enabled:
+        report_progress(current, total, desc)
 

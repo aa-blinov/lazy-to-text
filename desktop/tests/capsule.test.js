@@ -199,6 +199,32 @@ describe('capsule', () => {
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dracula'));
   });
 
+  it('shows a fresh delivery that fired before the capsule subscribed', async () => {
+    rpc.handlers['app.last_events'] = () => ({
+      events: { delivery: { at: Date.now() / 1000, data: { outcome: 'failed', kind: 'too_short', detail: 'Too short.', text: '' } } },
+    });
+    try {
+      await open();
+      const capsule = await screen.findByRole('status');
+      expect(capsule.textContent).toContain('Recording too short');
+    } finally {
+      delete rpc.handlers['app.last_events'];
+    }
+  });
+
+  it('does not replay a stale delivery when the capsule opens', async () => {
+    rpc.handlers['app.last_events'] = () => ({
+      events: { delivery: { at: Date.now() / 1000 - 10, data: { outcome: 'pasted', detail: '', text: 'old text' } } },
+    });
+    try {
+      await open();
+      await tick();
+      expect(screen.queryByRole('status')).toBeNull();
+    } finally {
+      delete rpc.handlers['app.last_events'];
+    }
+  });
+
   it('does not change for an outcome it does not know', async () => {
     await open();
     rpc.emit('delivery', { outcome: 'mystery', detail: '', text: '' });

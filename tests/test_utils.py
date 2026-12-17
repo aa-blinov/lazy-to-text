@@ -461,43 +461,72 @@ def test_is_onnx_model_cached_false_when_no_snapshot(tmp_path, monkeypatch):
     assert is_onnx_model_cached("istupakov/parakeet-tdt-0.6b-v3-onnx") is False
 
 
+def _materialise_card(snap: Path, info) -> None:
+    """Create the empty files the manifest says one card loads."""
+    from app.model_downloader import (
+        _files_for, _manifest, effective_quantization, quantization_for,
+    )
+
+    manifest = _manifest()
+    repo_files = [f for f in manifest["files"] if f["repo"] == info.canonical]
+    load_id = info.onnx_load_id or info.canonical
+    quant = effective_quantization(info.canonical, quantization_for(info.compute_type))
+    for item in _files_for(repo_files, load_id, quant):
+        target = snap / item["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"weights")
+
+
 def test_is_cached_for_info_uses_onnx_check_for_onnx_models(tmp_path, monkeypatch):
-    """``is_cached_for_info`` must route onnx_asr models through
-    ``is_onnx_model_cached`` (requires .onnx file) — not the lenient
-    ``is_model_cached`` which accepts any file and gives false positives
-    for partial downloads."""
+    """``is_cached_for_info`` requires every graph of the card, not just
+    any ``.onnx`` file in the snapshot."""
     monkeypatch.setenv("HF_HOME", str(tmp_path))
     canonical = "istupakov/parakeet-tdt-0.6b-v3-onnx"
 
-    from app.model_mapping import ModelInfo
+    from app.model_mapping import get_model
     from app.utils import is_cached_for_info
 
-    info = ModelInfo(
-        alias="parakeet-tdt-v3",
-        canonical=canonical,
-        display_name="Parakeet ONNX",
-        size_mb=1200,
-        speed="fast",
-        quality="excellent",
-        languages="multilingual",
-        description="x",
-        compute_type="float32",
-        backend_kind="onnx_asr",
-        family="Parakeet",
-        onnx_family="parakeet",
-    )
+    info = get_model("parakeet-tdt-v3")
 
-    # Partial download — only config.json.
+    # Partial download - only config.json.
     _make_onnx_snapshot(tmp_path / "hub", canonical, with_weights=False)
     assert is_cached_for_info(info) is False, (
         "partial ONNX download (no .onnx file) must not report as cached"
     )
 
-    # Full download — .onnx file present.
+    # Full download - the card's files are present.
     snap = (tmp_path / "hub" / f"models--{canonical.replace('/', '--')}"
             / "snapshots" / "deadbeef")
-    (snap / "model.onnx").write_bytes(b"weights")
+    _materialise_card(snap, info)
     assert is_cached_for_info(info) is True
+
+
+def test_is_cached_for_info_is_per_card_when_cards_share_a_repository(tmp_path, monkeypatch):
+    """A quantized GigaAM card and its sibling live in one repository; one
+    precision being on disk must not make the other look downloaded."""
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    canonical = "istupakov/gigaam-v4-onnx"
+
+    from app.model_mapping import get_model
+    from app.utils import is_cached_for_info
+
+    int8 = get_model("gigaam-v4-e2e-ctc-int8")
+    fp16 = get_model("gigaam-v4-e2e-ctc-fp16")
+    full = get_model("gigaam-v4-e2e-ctc")
+
+    snap = (tmp_path / "hub" / f"models--{canonical.replace('/', '--')}"
+            / "snapshots" / "0e92fa")
+    snap.mkdir(parents=True)
+    (snap / ".l2t-complete-ctc-int8").write_text("r", encoding="ascii")
+    _materialise_card(snap, int8)
+
+    assert is_cached_for_info(int8) is True
+    assert is_cached_for_info(fp16) is False
+    assert is_cached_for_info(full) is False
+
+    _materialise_card(snap, fp16)
+    assert is_cached_for_info(fp16) is True
+    assert is_cached_for_info(full) is False
 
 
 # ---- completeness: the mirror's marker, or the old downloader's blobs -----------

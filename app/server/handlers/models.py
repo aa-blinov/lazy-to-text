@@ -82,6 +82,9 @@ class _Ctx:
         self.push_lock = threading.Lock()
         self.push_pending: Any = None
         self.push_thread: Optional[threading.Thread] = None
+        self.vad_push_lock = threading.Lock()
+        self.vad_push_pending: Any = None
+        self.vad_push_thread: Optional[threading.Thread] = None
         self.stop = threading.Event()
         self.watcher: Optional[threading.Thread] = None
         self.restore_thread: Optional[threading.Thread] = None
@@ -989,31 +992,52 @@ def push_vad(rt: Any, enabled: bool, model: Optional[str] = None) -> None:
     Public because the switch and the model picker live in Settings: that
     screen's handler calls this after it persists ``audio.vad_enabled`` or
     ``audio.vad_model``. The first enable downloads a small model, hence
-    the thread.
+    the thread. Latest wins: rapid toggles and model changes collapse to
+    the last one instead of racing each other to the worker.
     """
     from app.vad_models import normalise_vad_model
 
-    backend = getattr(rt, "backend", None)
     if model is None:
         config = getattr(rt, "config", None)
         getter = getattr(config, "get_setting", None)
         model = getter("audio", "vad_model") if callable(getter) else None
     chosen = normalise_vad_model(model)
-    target = getattr(backend, "set_vad", None)
-    legacy = getattr(backend, "set_vad_enabled", None)
-    if target is None and legacy is None:
-        return
+    ctx = _ctx(rt)
+    with ctx.vad_push_lock:
+        ctx.vad_push_pending = (bool(enabled), chosen)
+        thread = ctx.vad_push_thread
+        if thread is not None and thread.is_alive():
+            return
+        thread = threading.Thread(target=_drain_vad_pushes, args=(rt, ctx),
+                                  daemon=True, name="push-vad-setting")
+        ctx.vad_push_thread = thread
+    thread.start()
 
-    def run() -> None:
+
+def _drain_vad_pushes(rt: Any, ctx: _Ctx) -> None:
+    while True:
+        with ctx.vad_push_lock:
+            pending = ctx.vad_push_pending
+            if pending is None:
+                ctx.vad_push_thread = None
+                return
+            ctx.vad_push_pending = None
+        enabled, chosen = pending
+        backend = getattr(rt, "backend", None)
+        target = getattr(backend, "set_vad", None)
+        legacy = getattr(backend, "set_vad_enabled", None)
+        if target is None and legacy is None:
+            with ctx.vad_push_lock:
+                ctx.vad_push_pending = None
+                ctx.vad_push_thread = None
+            return
         try:
             if callable(target):
-                target(bool(enabled), chosen)
+                target(enabled, chosen)
             else:
-                legacy(bool(enabled))
+                legacy(enabled)
         except Exception as exc:  # pragma: no cover - defensive
             log.warning("Live VAD push raised: %s", exc)
-
-    threading.Thread(target=run, daemon=True, name="push-vad-setting").start()
 
 
 # ---- storage ---------------------------------------------------------------

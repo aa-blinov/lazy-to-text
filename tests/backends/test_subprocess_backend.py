@@ -209,6 +209,35 @@ def test_worker_change_model_dispatch(monkeypatch):
     )
 
 
+def test_worker_set_vad_does_not_block_the_command_loop(monkeypatch):
+    """A first-use VAD download can wait on the network; status and
+    cancel commands must still be answered while it runs."""
+    gate = threading.Event()
+    fake = MagicMock()
+    fake.status.return_value = "ready"
+    fake.set_vad.side_effect = lambda *args: gate.wait(2)
+
+    import app.backends.subprocess_worker as worker_mod
+
+    monkeypatch.setattr(worker_mod, "_RegistryBackend", lambda **_kw: fake)
+
+    parent, t, _run_all = _drive_worker([], init_kwargs={"model": "x"})
+    try:
+        assert _recv_response(parent, 5.0) == ("ok", None)
+        parent.send(("cmd", 1, "set_vad", True, "gigaam-vad"))
+        parent.send(("cmd", 2, "status"))
+        assert _recv_response(parent, 2.0) == ("resp", 2, "ok", "ready")
+        gate.set()
+        assert _recv_response(parent, 2.0) == ("resp", 1, "ok", None)
+        parent.send(("shutdown_worker",))
+    finally:
+        gate.set()
+        parent.close()
+        t.join(timeout=2)
+
+    fake.set_vad.assert_called_once_with(True, "gigaam-vad")
+
+
 def test_worker_uninitialised_returns_error(monkeypatch):
     """Sanity: commands sent before ``init`` get back an error tuple
     rather than crashing the worker — defensive against pipe protocol

@@ -586,13 +586,30 @@ def is_onnx_model_cached(canonical: str) -> bool:
 def is_cached_for_info(info) -> bool:
     """Check whether the weights for ``info`` are downloaded.
 
-    ONNX models require a complete snapshot with a graph. Other model types
-    use the complete-snapshot check.
+    ONNX models require a complete snapshot holding every graph that this
+    card loads: several cards share one repository (quantized GigaAM v4,
+    Multilingual v2 and the GigaAM v3 heads), so a snapshot of one card
+    must not make its siblings look cached. Other model types use the
+    complete-snapshot check.
     """
     canonical = getattr(info, "canonical", "")
     onnx_family = getattr(info, "onnx_family", None)
     if onnx_family is not None:
-        return is_onnx_model_cached(canonical)
+        snapshot = complete_snapshot(canonical)
+        if snapshot is None:
+            return False
+        from app.model_downloader import (
+            effective_quantization, quantization_for, variant_present,
+        )
+
+        load_id = getattr(info, "onnx_load_id", None) or canonical
+        quantization = effective_quantization(
+            canonical, quantization_for(getattr(info, "compute_type", None))
+        )
+        try:
+            return variant_present(snapshot, canonical, load_id, quantization)
+        except Exception:  # pragma: no cover - defensive
+            return False
     return is_model_cached(canonical)
 
 

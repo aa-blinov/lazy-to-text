@@ -258,6 +258,27 @@ def _worker_main(child_conn: "Connection") -> None:
         daemon=True,
     ).start()
 
+    def _start_vad_job(b, enabled: bool, model, respond) -> None:
+        """Load or drop the VAD without blocking the worker command loop.
+
+        A first-use VAD download can wait on the network for seconds; run on
+        the command loop it froze transcribe, cancel_load and model switches
+        behind it. The reply still goes out when the load finishes.
+        """
+        def run() -> None:
+            try:
+                target = getattr(b, "set_vad", None)
+                if callable(target):
+                    target(enabled, model)
+                else:
+                    b.set_vad_enabled(enabled)
+                respond("ok", None)
+            except Exception as exc:
+                log.exception("Worker command 'set_vad' failed")
+                respond("error", f"{type(exc).__name__}: {exc}")
+
+        threading.Thread(target=run, name="vad-setting", daemon=True).start()
+
     backend = None
 
     # Transcriptions run on their own thread, one at a time, so the command
@@ -402,15 +423,12 @@ def _worker_main(child_conn: "Connection") -> None:
                 _push_status(backend)
                 reply("ok", None)
             elif op == "set_vad":
-                target = getattr(backend, "set_vad", None)
-                if callable(target):
-                    target(bool(args[0]), args[1] if len(args) > 1 else None)
-                else:
-                    backend.set_vad_enabled(bool(args[0]))
-                reply("ok", None)
+                _start_vad_job(
+                    backend, bool(args[0]),
+                    args[1] if len(args) > 1 else None, reply,
+                )
             elif op == "set_vad_enabled":
-                backend.set_vad_enabled(bool(args[0]))
-                reply("ok", None)
+                _start_vad_job(backend, bool(args[0]), None, reply)
             elif op == "update_inference_settings":
                 settings = args[0]
                 backend.update_inference_settings(settings)

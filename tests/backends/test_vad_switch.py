@@ -64,6 +64,23 @@ def test_switching_the_vad_model_loads_the_chosen_detector(monkeypatch):
     fake_module.load_vad.assert_called_once()
     assert fake_module.load_vad.call_args.args[0] == "gigaam-vad"
     assert fake_module.load_vad.call_args.args[1] is not None
+    assert fake_module.load_vad.call_args.kwargs["providers"] == ["CPUExecutionProvider"]
+
+
+def test_the_vad_load_does_not_touch_model_progress(monkeypatch):
+    captured = {}
+
+    def fake_downloaded(repo, load_id, quantization, **kwargs):
+        captured.update(kwargs)
+        return __import__("pathlib").Path(".")
+
+    from app.backends import onnx_backend
+
+    monkeypatch.setattr(onnx_backend, "ensure_model_downloaded", fake_downloaded)
+    backend, _, _ = _backend_with_model(monkeypatch)
+    backend.set_vad(True, "silero")
+
+    assert captured.get("report") is False
 
 
 def test_an_unknown_vad_model_falls_back_to_silero(monkeypatch):

@@ -46,6 +46,19 @@ def test_a_download_that_is_not_cancelled_publishes_the_snapshot(store):
     assert any(snapshot.glob(".l2t-complete-*"))
 
 
+def test_a_quiet_transfer_does_not_report_model_progress(store):
+    from app.backends import _progress
+
+    seen = []
+    _progress.set_progress_callback(lambda *args: seen.append(args))
+    try:
+        md.ensure_model_downloaded(REPO, "tiny", None, report=False)
+    finally:
+        _progress.set_progress_callback(None)
+
+    assert seen == []
+
+
 def test_cancel_mid_transfer_raises_and_publishes_nothing(store):
     seen = []
 
