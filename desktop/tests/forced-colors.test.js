@@ -54,7 +54,7 @@ describe('the forced-colours rules', () => {
       "button[aria-pressed='true']",
       "[role='progressbar']",
       "[role='meter']",
-      "div[class*='border-ink-soft']",
+      "div[role='group'][class*='border-accent-text']",
       "[class*='rounded-full'][aria-hidden='true']",
     ]) {
       expect(rules, selector).toContain(selector);

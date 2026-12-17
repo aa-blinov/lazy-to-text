@@ -139,10 +139,10 @@ def test_the_catalogue_carries_every_card_field_in_display_order(disk):
 
     result = models.list_models(rt, {})
 
-    # Nineteen speech models, then the diarization model as a card of its own.
+    # Twenty-five speech models, then the diarization model as a card of its own.
     assert result["models"][-1]["kind"] == "diarization"
     cards = result["models"][:-1]
-    assert len(cards) == 19
+    assert len(cards) == 25
     assert cards[0]["recommended"] is True
     assert cards[0]["alias"] == "orukeet"
     rest = [c["size_mb"] for c in cards[1:]]

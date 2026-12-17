@@ -207,6 +207,19 @@ def test_every_card_has_its_files_listed_in_the_manifest():
         assert set(entry["files"]) <= known, f"{info.alias}: lists files the store does not hold"
 
 
+def test_every_vad_model_has_its_files_listed_in_the_manifest():
+    from app.vad_models import VAD_MODELS
+
+    entries = md._manifest().get("cards", {})
+    known = md._manifest()["files"]
+    for model in VAD_MODELS:
+        entry = entries.get(md.card_key(model.id, None))
+        assert entry is not None, f"{model.id}: no VAD card in the manifest"
+        assert entry["repo"] == model.repo
+        paths = {f["path"] for f in known if f["repo"] == model.repo}
+        assert set(entry["files"]) <= paths, f"{model.id}: lists files the store does not hold"
+
+
 def test_the_files_listed_for_a_card_satisfy_the_loader(tmp_path):
     """onnx-asr looks for fixed names at a given precision. Load every card's
     listed files through its own file resolver (names only, no weights): a card
@@ -226,6 +239,8 @@ def test_the_files_listed_for_a_card_satisfy_the_loader(tmp_path):
             target.write_bytes(b"x")
         if entry.get("model_type"):
             (folder / "config.json").write_text(json.dumps({"model_type": entry["model_type"]}))
-        resolver = create_asr_resolver(load_id, local_dir=folder)
+        # The app hands onnx-asr a flat copy at the root, so it always
+        # passes subfolder="" instead of the repository's default subfolder.
+        resolver = create_asr_resolver(load_id, local_dir=folder, subfolder="")
         found = resolver.resolve_model(quantization=quantization)
         assert found, info.alias

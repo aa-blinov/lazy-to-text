@@ -440,21 +440,19 @@ function createOverlay() {
 }
 
 /**
- * A capsule window is shown once and then replaced by a fresh one.
- *
- * macOS keeps a window on every Space only while the window server remembers
- * it: once a full-screen Space the window had been shown in is gone (the
- * person left that full-screen app), the window silently belongs to one Space
- * and the capsule never appears over the full-screen apps that were already
- * open. Setting the same flags again does not bring the memory back, and a
- * window that has not been shown yet has none to lose. So the next window is
- * made as soon as this one is hidden, and waits hidden for the next recording.
+ * A capsule window exists only while it is wanted: it is made when a
+ * dictation starts and destroyed once the confirmation has gone. A hidden
+ * Chromium renderer costs as much as a visible one, and the capsule is idle
+ * almost all the time. A fresh window also has no full-screen Space history
+ * to lose, which is what macOS needed a renewed window for.
  */
-function renewOverlay() {
-  if (process.platform !== 'darwin') return;
-  const old = overlay;
-  createOverlay();
-  if (old && !old.isDestroyed()) old.destroy();
+function destroyOverlay() {
+  const win = overlay;
+  overlay = null;
+  overlayShown = false;
+  clearInterval(overlayBeat);
+  overlayBeat = null;
+  if (win && !win.isDestroyed()) win.destroy();
 }
 
 /**
@@ -523,28 +521,28 @@ function presentOverlay(first = false) {
 }
 
 function syncOverlay() {
-  if (!overlay || overlay.isDestroyed()) return;
   const want = wantOverlay();
-  if (want && !overlayShown) {
-    // Anchored once per appearance: re-anchoring in the middle of a dictation
-    // is the jump the Qt capsule used to make. Only a display going away or
-    // changing size places it again (see the display handlers below).
-    anchorDisplayId = null;
-    placeOverlay();
-    presentOverlay(true);
-    overlayShown = true;
-    clearInterval(overlayBeat);
-    overlayBeat = setInterval(() => {
-      if (wantOverlay()) presentOverlay();
-      else syncOverlay();
-    }, OVERLAY_BEAT_MS);
-    if (overlayBeat.unref) overlayBeat.unref();
-  } else if (!want && overlayShown) {
-    clearInterval(overlayBeat);
-    overlayBeat = null;
-    overlay.hide();
-    overlayShown = false;
-    renewOverlay();
+  if (want) {
+    if (!overlay || overlay.isDestroyed()) createOverlay();
+    if (!overlay) return;
+    if (!overlayShown) {
+      // Anchored once per appearance: re-anchoring in the middle of a dictation
+      // is the jump the Qt capsule used to make. Only a display going away or
+      // changing size places it again (see the display handlers below).
+      anchorDisplayId = null;
+      placeOverlay();
+      presentOverlay(true);
+      overlayShown = true;
+      clearInterval(overlayBeat);
+      overlayBeat = setInterval(() => {
+        if (wantOverlay()) presentOverlay();
+        else syncOverlay();
+      }, OVERLAY_BEAT_MS);
+      if (overlayBeat.unref) overlayBeat.unref();
+    }
+  } else if (overlay) {
+    if (overlayShown && !overlay.isDestroyed()) overlay.hide();
+    destroyOverlay();
   }
 }
 
@@ -571,15 +569,15 @@ function startEventFeed(connection) {
   }, () => cfg.onStreamLost && cfg.onStreamLost());
 }
 
-/** Create the capsule and the tray, and follow the runtime if it is up. */
+/** Create the tray and follow the runtime; the capsule is made when it is wanted. */
 function startOverlayFeed() {
-  createOverlay();
   createTray();
   screen.on('display-removed', onDisplaysChanged);
   screen.on('display-added', onDisplaysChanged);
   screen.on('display-metrics-changed', onDisplaysChanged);
   const connection = cfg.backend && cfg.backend.connection;
   if (connection) startEventFeed(connection);
+  syncOverlay();
 }
 
 /**
@@ -612,8 +610,16 @@ function destroyAll() {
   clearTimeout(saveTimer);
   saveState();
   if (stopEvents) stopEvents();
+  stopEvents = null;
   clearTimeout(deliveryTimer);
-  for (const win of [overlay, main, splash]) {
+  clearInterval(overlayBeat);
+  overlayBeat = null;
+  const wins = [overlay, main, splash];
+  overlay = null;
+  overlayShown = false;
+  main = null;
+  splash = null;
+  for (const win of wins) {
     if (win && !win.isDestroyed()) win.destroy();
   }
   if (hasTray()) tray.destroy();

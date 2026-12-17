@@ -26,48 +26,14 @@ body {
  * band behind them is not left as an unshaded strip. Its content starts below
  * that band, and the close button sits on the title's line, under the buttons.
  */
-.win-caption .ui-drawer {
+.win-caption .l2t-drawer {
   padding-top: calc(34px + 1.5rem);
 }
-.win-caption .ui-drawer > button {
+.win-caption .l2t-drawer > button {
   top: 3.5rem;
 }
 .no-drag {
   -webkit-app-region: no-drag;
-}
-
-/*
- * @monos/ui's FilterChip sizes itself with var(--text-whisper-lg), a name the
- * kit never defines (its token is --ui-text-whisper-lg), so the font size is
- * dropped and the chip falls back to the page's 16px. Defining the name here
- * gives it the size the kit intended, until the kit fixes the reference.
- */
-:root {
-  --text-whisper-lg: var(--ui-text-whisper-lg);
-}
-
-/* The kit's Spinner turns forever; users who ask for less motion get it still. */
-@media (prefers-reduced-motion: reduce) {
-  .animate-spin {
-    animation: none;
-  }
-}
-
-/*
- * Form controls draw their boundary with --ui-line, which is 1.1 to 1.4:1
- * against the card in every palette: a field is hard to find (WCAG 1.4.11
- * asks 3:1 for the edge of a control). The kit's stronger line token is
- * applied to the controls only, so cards and dividers stay as quiet as they
- * were. The selectors carry the kit's own class, so a control that does not
- * use it is left alone, and they sit below the kit's hover and focus rules,
- * which keep winning.
- */
-input[class*='border-line']:not([type='range']),
-textarea[class*='border-line'],
-select[class*='border-line'],
-button[class*='border-line'][aria-haspopup],
-span[class*='h-5'][class*='w-9'][class*='border-line']:not([class*='border-ink']) {
-  border-color: var(--ui-line-strong);
 }
 
 /*
@@ -93,7 +59,7 @@ span[class*='h-5'][class*='w-9'][class*='border-line']:not([class*='border-ink']
     outline-offset: 2px;
   }
 
-  /* The kit's buttons are words with no frame; the system palette has no way to show one is a button. */
+  /* A framed button still needs its edge when the system palette draws the fill away. */
   button[class*='tracking-widest']:not([role='group'] > button) {
     border: 1px solid ButtonText;
   }
@@ -130,7 +96,7 @@ span[class*='h-5'][class*='w-9'][class*='border-line']:not([class*='border-ink']
   }
 
   /* A selected card (the active model) keeps a frame that a hairline cannot carry. */
-  div[class*='border-ink-soft'] {
+  div[role='group'][class*='border-accent-text'] {
     outline: 2px solid Highlight;
     outline-offset: -1px;
   }

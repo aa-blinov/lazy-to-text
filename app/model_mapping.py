@@ -37,7 +37,7 @@ _QUALITY_VALUES = ("basic", "good", "excellent")
 # the ``quantization`` parameter to ``onnx_asr.load_model`` (one of
 # ``int8`` / ``fp16`` / ``None``).  The mapping happens in
 # ``OnnxAsrBackend.__init__`` based on this hint.
-_COMPUTE_VALUES = ("float32", "float16", "int8")
+_COMPUTE_VALUES = ("float32", "float16", "int8", "fp16")
 # Single-engine app: every model goes through ``OnnxAsrBackend``.  The
 # ``family`` field tells the backend which onnx-asr behaviour to use
 # (Whisper takes a language kwarg, others don't; GigaAM is RU-only,
@@ -233,7 +233,13 @@ MEASURED: dict[str, Tuple[float, str]] = {
     "gigaam-v3-ctc": (7.1, "0.018"),
     "gigaam-v3-rnnt": (7.4, "0.012"),
     "gigaam-v4-e2e-ctc": (5.8, "0.027"),
+    "gigaam-v4-e2e-ctc-int8": (5.8, "0.027"),
+    "gigaam-v4-e2e-ctc-fp16": (5.8, "0.027"),
     "gigaam-v4-e2e-rnnt": (4.9, "0.041"),
+    "gigaam-v4-e2e-rnnt-int8": (4.9, "0.041"),
+    "gigaam-v4-e2e-rnnt-fp16": (4.9, "0.041"),
+    "gigaam-multilingual-v2-int8": (2.9, "0.032"),
+    "gigaam-multilingual-v2-fp16": (3.1, "0.080"),
     "orukeet": (7.8, "0.028"),
     "t-one": (10.8, "0.030"),
     "canary-1b-v2": (11.4, "0.059"),
@@ -483,6 +489,116 @@ MODELS: Tuple[ModelInfo, ...] = (
         family="GigaAM",
         onnx_family="gigaam",
         onnx_load_id="gigaam-v4-e2e-rnnt",
+    ),
+    ModelInfo(
+        alias="gigaam-v4-e2e-ctc-int8",
+        canonical="istupakov/gigaam-v4-onnx",
+        display_name=mark("ModelInfo", "GigaAM v4 CTC INT8 (Russian, punctuated)"),
+        size_mb=239,
+        speed="fast",
+        quality="excellent",
+        languages="Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM v4 CTC quantized to INT8. Measured 5.8% WER and RTF 0.027 "
+            "on 400 Golos clips for the same graph; punctuated output in a 239 MB download.",
+        ),
+        compute_type="int8",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-v4-e2e-ctc",
+    ),
+    ModelInfo(
+        alias="gigaam-v4-e2e-ctc-fp16",
+        canonical="istupakov/gigaam-v4-onnx",
+        display_name=mark("ModelInfo", "GigaAM v4 CTC FP16 (Russian, punctuated)"),
+        size_mb=452,
+        speed="medium",
+        quality="excellent",
+        languages="Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM v4 CTC in half precision. Measured 5.8% WER and RTF 0.027 "
+            "on 400 Golos clips for the same graph; punctuated output in a 452 MB download.",
+        ),
+        compute_type="fp16",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-v4-e2e-ctc",
+    ),
+    ModelInfo(
+        alias="gigaam-v4-e2e-rnnt-int8",
+        canonical="istupakov/gigaam-v4-onnx",
+        display_name=mark("ModelInfo", "GigaAM v4 RNN-T INT8 (Russian, punctuated)"),
+        size_mb=241,
+        speed="fast",
+        quality="excellent",
+        languages="Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM v4 RNN-T quantized to INT8. Measured 4.9% WER and RTF 0.041 "
+            "on 400 Golos clips for the same graph; the accurate head in a 241 MB download.",
+        ),
+        compute_type="int8",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-v4-e2e-rnnt",
+    ),
+    ModelInfo(
+        alias="gigaam-v4-e2e-rnnt-fp16",
+        canonical="istupakov/gigaam-v4-onnx",
+        display_name=mark("ModelInfo", "GigaAM v4 RNN-T FP16 (Russian, punctuated)"),
+        size_mb=459,
+        speed="medium",
+        quality="excellent",
+        languages="Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM v4 RNN-T in half precision. Measured 4.9% WER and RTF 0.041 "
+            "on 400 Golos clips for the same graph; the accurate head in a 459 MB download.",
+        ),
+        compute_type="fp16",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-v4-e2e-rnnt",
+    ),
+    # ---- GigaAM Multilingual v2 (21 languages, RNN-T, E2E) -----------------
+    ModelInfo(
+        alias="gigaam-multilingual-v2-int8",
+        canonical="istupakov/gigaam-multilingual-v2-onnx",
+        display_name=mark("ModelInfo", "GigaAM Multilingual v2 INT8 (21 languages)"),
+        size_mb=767,
+        speed="medium",
+        quality="excellent",
+        languages="21 languages incl. Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM Multilingual v2 quantized to INT8, 21 languages with punctuation. "
+            "Measured 2.9% WER, RTF 0.032 on 100 FLEURS-ru clips; the compact multilingual card.",
+        ),
+        compute_type="int8",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-multilingual-v2-e2e-rnnt",
+        prefer_cpu_provider=True,
+    ),
+    ModelInfo(
+        alias="gigaam-multilingual-v2-fp16",
+        canonical="istupakov/gigaam-multilingual-v2-onnx",
+        display_name=mark("ModelInfo", "GigaAM Multilingual v2 FP16 (21 languages)"),
+        size_mb=1487,
+        speed="medium",
+        quality="excellent",
+        languages="21 languages incl. Russian, English",
+        description=mark(
+            "ModelInfo",
+            "Sber GigaAM Multilingual v2 in half precision, 21 languages with punctuation. "
+            "Measured 3.1% WER, RTF 0.080 on 50 FLEURS-ru clips; the larger multilingual card, slower on CPU.",
+        ),
+        compute_type="fp16",
+        family="GigaAM",
+        onnx_family="gigaam",
+        onnx_load_id="gigaam-multilingual-v2-e2e-rnnt",
     ),
     # ---- GigaAM Multilingual (ru / kk / ky / uz, CTC) ----------------------
     # 240M params, pretrained on 2M hours over 70+ languages (Interspeech

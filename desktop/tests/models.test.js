@@ -150,6 +150,18 @@ describe('Models', () => {
     expect(screen.getByText('Showing 4 of 4 models')).toBeTruthy();
   });
 
+  it('opens Storage in the kit Drawer and closes it on Escape', async () => {
+    render(Models);
+    await screen.findByText('Recommended one');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Storage' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Storage' });
+    expect(dialog.classList.contains('l2t-drawer')).toBe(true);
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Storage' })).toBeNull());
+  });
+
   it('names each card by its heading and describes it by its figures and its text', async () => {
     render(Models);
     await screen.findByText('Recommended one');

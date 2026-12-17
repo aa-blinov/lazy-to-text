@@ -42,13 +42,11 @@ text is in `licenses/GPL-2.0.txt`.
 
 ## Fonts (SIL Open Font License 1.1)
 
-The interface bundles Inter, JetBrains Mono and Source Serif 4 as web fonts
-(through `@monos/ui`). Each is licensed under the SIL Open Font License,
-version 1.1, with the copyright notice that heads each file:
+The interface bundles Medeo Mono, Medeo Sans and Medeo Pixel as web fonts
+(through `@monos/ui`). They are licensed under the SIL Open Font License,
+version 1.1, with the copyright notice that heads the licence text:
 
-- Inter: `licenses/OFL-Inter.txt`
-- JetBrains Mono: `licenses/OFL-JetBrains-Mono.txt`
-- Source Serif 4: `licenses/OFL-Source-Serif-4.txt`
+- Medeo: `licenses/OFL-Medeo.txt`
 
 ## JavaScript libraries in the interface
 

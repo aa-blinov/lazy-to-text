@@ -40,6 +40,8 @@ def quantization_for(compute_type: Optional[str]) -> Optional[str]:
     """Translate a card's ``compute_type`` to onnx-asr's ``quantization``."""
     if compute_type in ("int8", "int8_float16"):
         return "int8"
+    if compute_type == "fp16":
+        return "fp16"
     return None
 
 

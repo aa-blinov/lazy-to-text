@@ -358,7 +358,7 @@ requires-dist = [
     { name = "global-hotkeys", marker = "sys_platform == 'win32'", specifier = ">=0.1.7" },
     { name = "imageio-ffmpeg", specifier = ">=0.5" },
     { name = "numpy", specifier = ">=2.4.4" },
-    { name = "onnx-asr", extras = ["cpu", "hub"], git = "https://github.com/istupakov/onnx-asr.git?rev=0f2e6efc380e4eeef6f63df97fff3f7cc6813cff" },
+    { name = "onnx-asr", extras = ["cpu", "hub"], git = "https://github.com/istupakov/onnx-asr.git?rev=caa76298c5e42c970feabffb27dbfb39d103944a" },
     { name = "platformdirs", specifier = ">=4.0" },
     { name = "playsound3", marker = "sys_platform != 'win32'", specifier = ">=3.2" },
     { name = "psutil", specifier = ">=6.0" },
@@ -475,8 +475,8 @@ wheels = [
 
 [[package]]
 name = "onnx-asr"
-version = "0.12.1.dev28+g0f2e6efc3"
-source = { git = "https://github.com/istupakov/onnx-asr.git?rev=0f2e6efc380e4eeef6f63df97fff3f7cc6813cff#0f2e6efc380e4eeef6f63df97fff3f7cc6813cff" }
+version = "0.13.0"
+source = { git = "https://github.com/istupakov/onnx-asr.git?rev=caa76298c5e42c970feabffb27dbfb39d103944a#caa76298c5e42c970feabffb27dbfb39d103944a" }
 dependencies = [
     { name = "numpy" },
 ]

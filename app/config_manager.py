@@ -186,12 +186,13 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         # ``app/system_audio.py``. Off by default: it changes a system
         # setting the user did not ask to change.
         "mute_output_on_record": False,
-        # Recognise the speech only, skipping the silences — the
-        # silero VAD, applied to the recording before it reaches the
-        # model. Off by default: it costs a second model (a couple of
-        # megabytes, downloaded on the first use) and it can cut a soft
-        # onset, so it is the user's choice.
+        # Recognise the speech only, skipping the silences with the VAD
+        # chosen by ``vad_model`` (see app/vad_models.py), applied to the
+        # recording before it reaches the model. Off by default: it costs
+        # a second tiny model, downloaded on the first use, and it can cut
+        # a soft onset, so it is the user's choice.
         "vad_enabled": False,
+        "vad_model": "silero",
     },
     "clipboard": {
         "auto_paste": False,

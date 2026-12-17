@@ -125,14 +125,14 @@ describe.skipIf(!usable)('the capsule and the tray follow the runtime and let go
     });
     windows.setLanguage('en');
     windows.startOverlayFeed();
-    // On macOS the capsule is replaced after every appearance: ask for the current window.
     const overlay = () => made.windows.filter((w) => w.options.transparent && !w.destroyed).at(-1);
     const tray = made.tray;
-    expect(overlay()).toBeTruthy();
     expect(tray).toBeTruthy();
+    // Nothing is recording yet: no capsule renderer is kept alive while idle.
+    expect(overlay()).toBeUndefined();
 
-    // The stand-in reports `recording` on connect.
-    expect(await until(() => overlay().visible)).toBe(true);
+    // The stand-in reports `recording` on connect, and the capsule is made then.
+    expect(await until(() => overlay()?.visible)).toBe(true);
     expect(tray.tip).toBe('Lazy to Text: recording');
     // The system takes a panel off the screen without telling the app (a
     // full-screen Space): while the capsule is wanted it is put back.
@@ -146,7 +146,8 @@ describe.skipIf(!usable)('the capsule and the tray follow the runtime and let go
 
     process.kill(backend.child.pid, 'SIGKILL');
     expect(await until(() => died === 1)).toBe(true);
-    expect(overlay().visible).toBe(false);
+    // The capsule renderer is gone once nothing wants it on screen.
+    expect(made.windows.filter((w) => w.options.transparent && !w.destroyed)).toHaveLength(0);
     expect(tray.tip).toBe('Lazy to Text: engine stopped');
     expect(tray.images.at(-1).path).toMatch(/tray_idle/);
     // A restart-engine entry appears in the tray menu only now.
@@ -155,21 +156,21 @@ describe.skipIf(!usable)('the capsule and the tray follow the runtime and let go
 
     // Events from nothing keep it down: the feed is stopped, nothing shows it again.
     await new Promise((r) => setTimeout(r, 1500));
-    expect(overlay().visible).toBe(false);
+    expect(made.windows.filter((w) => w.options.transparent && !w.destroyed)).toHaveLength(0);
 
     const connection = await backend.start();
     windows.engineBack(connection);
-    expect(await until(() => overlay().visible)).toBe(true);
+    expect(await until(() => overlay()?.visible)).toBe(true);
     expect(made.menus.at(-1).find((i) => i.label === 'Restart engine').visible).toBe(false);
   }, 20000);
 
-  it('replaces the capsule window after every appearance on macOS, and keeps one on other systems', async () => {
+  it('destroys the capsule after every appearance and makes a fresh one for the next recording', async () => {
     const live = () => made.windows.filter((w) => w.options.transparent && !w.destroyed);
     windows.destroyAll();
     const real = process.platform;
     const setPlatform = (value) => Object.defineProperty(process, 'platform', { value, configurable: true });
     try {
-      for (const [platform, replaced] of [['darwin', true], ['linux', false]]) {
+      for (const platform of ['darwin', 'linux']) {
         setPlatform(platform);
         process.env.L2T_BACKEND_CMD = `${process.execPath} ${stub}`;
         process.env.STUB_MODE = 'ok';
@@ -177,18 +178,16 @@ describe.skipIf(!usable)('the capsule and the tray follow the runtime and let go
         await mine.start();
         windows.configure({ preload: '/p', backend: mine, stateFile: '/tmp/l2t-test-window-state.json', onStreamLost: () => {}, linuxTrayHost: () => true });
         windows.startOverlayFeed();
-        expect(live()).toHaveLength(1);
+        expect(await until(() => live().length === 1 && live()[0].visible)).toBe(true);
         const shown = live()[0];
-        expect(await until(() => shown.visible)).toBe(true);
 
         process.kill(mine.child.pid, 'SIGKILL');
         windows.engineLost();
         expect(await until(() => !shown.visible)).toBe(true);
 
-        // One window waits for the next recording; only on macOS is it a new one.
-        expect(live()).toHaveLength(1);
-        expect(live()[0] === shown).toBe(!replaced);
-        expect(shown.destroyed === true).toBe(replaced);
+        // No hidden Capsule renderer waits for the next recording on any platform.
+        expect(live()).toHaveLength(0);
+        expect(shown.destroyed).toBe(true);
         await mine.kill();
         windows.destroyAll();
       }

@@ -113,7 +113,7 @@ GPU inference is not part of the app any more: Windows runs on the CPU.
   and transcribes, and the text is pasted into the window that has focus. All
   three keys can be changed. The macOS defaults differ on purpose; see
   [Hotkeys](#hotkeys).
-- **Sixteen models, one inference path.** Every model loads through the same
+- **Twenty-five models, one inference path.** Every model loads through the same
   `OnnxAsrBackend`, which runs on
   [`onnx-asr`](https://github.com/istupakov/onnx-asr) and ONNX Runtime. There
   is no PyTorch, NeMo or CTranslate2 in the dependency tree, so a new model
@@ -357,6 +357,9 @@ an empty transcription.
 
 Edits in Settings are saved as you make them, and there is no Save button.
 The auto-paste toggle applies to the running clipboard manager at once.
+The optional skip-silence step can use Silero, GigaAM, FireRed, TEN or
+MarbleNet VAD; the choice is saved with the other settings and takes effect
+on the next dictation.
 
 ## Models
 
@@ -378,8 +381,14 @@ a tie.
 | `vosk-ru` | `alphacep/vosk-model-ru` | 69 MB | 4.7% | 0.007 | RU only |
 | `fastconformer-ru` | `istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx` | 130 MB | 4.9% | 0.009 | RU only |
 | `gigaam-v4-e2e-rnnt` | `istupakov/gigaam-v4-onnx` | 903 MB | 4.9% | 0.041 | ru/en |
+| `gigaam-v4-e2e-rnnt-fp16` | `istupakov/gigaam-v4-onnx` | 459 MB | 4.9% | 0.041 | ru/en |
+| `gigaam-v4-e2e-rnnt-int8` | `istupakov/gigaam-v4-onnx` | 241 MB | 4.9% | 0.041 | ru/en |
 | `parakeet-tdt-v3` | `istupakov/parakeet-tdt-0.6b-v3-onnx` | 2.4 GB | 5.0% | 0.020 | 25 langs |
+| `gigaam-multilingual-v2-fp16` | `istupakov/gigaam-multilingual-v2-onnx` | 1.5 GB | 3.1% | 0.080 | 21 langs |
+| `gigaam-multilingual-v2-int8` | `istupakov/gigaam-multilingual-v2-onnx` | 767 MB | 2.9% | 0.032 | 21 langs |
 | `gigaam-v4-e2e-ctc` | `istupakov/gigaam-v4-onnx` | 897 MB | 5.8% | 0.027 | ru/en |
+| `gigaam-v4-e2e-ctc-fp16` | `istupakov/gigaam-v4-onnx` | 452 MB | 5.8% | 0.027 | ru/en |
+| `gigaam-v4-e2e-ctc-int8` | `istupakov/gigaam-v4-onnx` | 239 MB | 5.8% | 0.027 | ru/en |
 | `gigaam-multilingual-ctc` | `istupakov/gigaam-multilingual-ctc-onnx` | 214 MB | 6.2% | 0.026 | ru/kk/ky/uz/en |
 | `gigaam-v3-ctc` | `istupakov/gigaam-v3-onnx` | 845 MB | 7.1% | 0.018 | RU only |
 | `gigaam-v3-rnnt` | `istupakov/gigaam-v3-onnx` | 851 MB | 7.4% | 0.012 | RU only |
@@ -399,13 +408,18 @@ the store mirrors by hand and its measurement cites its corpus. On that same
 FLEURS audio its parent `parakeet-tdt-v3` scores 5.5% at RTF 0.048, so the two
 numbers are comparable to each other, not to the table.
 
-The two GigaAM v4 rows come from a second 400-clip draw from the same Golos
-test split (seed 0, 200 from each config): 364 speech clips with 1596 reference
-words, and 36 numeric clips. The GigaAM v3 CTC card, measured on that draw as a
-control, gives 7.1%, the figure in the table, so the two draws agree on scale.
-The RTF of the v4 rows was taken on a different machine state from the other
-rows, and the v3 control ran at 0.029 there against 0.018 in the table; read the
-v4 speed as a relative figure until it is re-measured on the reference machine.
+The two full precision GigaAM v4 rows come from a second 400-clip draw from the
+same Golos test split (seed 0, 200 from each config): 364 speech clips with
+1596 reference words, and 36 numeric clips. The GigaAM v3 CTC card, measured on
+that draw as a control, gives 7.1%, the figure in the table, so the two draws
+agree on scale. The RTF of the v4 rows was taken on a different machine state
+from the other rows, and the v3 control ran at 0.029 there against 0.018 in the
+table; read the v4 speed as a relative figure until it is re-measured on the
+reference machine. The INT8 and FP16 variants keep the same decoder graph and
+measurement as their full precision card. The two GigaAM Multilingual v2 cards
+were measured on the public FLEURS ru test split on CPU: INT8 on the first
+100 clips (18.9 minutes, 1931 words) gave 2.9% WER and RTF 0.032; FP16 on the
+first 50 clips (10.4 minutes) gave 3.1% WER and RTF 0.080.
 
 Sorted by measured WER, so the ranking is the argument. Three things that
 number does not say on its own:
@@ -753,7 +767,7 @@ so a new release is found by hand.
 - [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg): the bundled
   static ffmpeg.
 - [Heroicons](https://heroicons.com) (Tailwind Labs): the microphone glyph of the app icon.
-- [Inter](https://rsms.me/inter/) (Rasmus Andersson): the bundled UI font.
+- [Medeo](https://github.com/DNFDEVS/medeo-font): the bundled UI font.
 - UI direction borrowed from [Spokenly](https://spokenly.app/) (macOS).
 
 ## License

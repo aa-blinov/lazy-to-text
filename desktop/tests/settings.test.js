@@ -177,7 +177,7 @@ function settingsPayload(over = {}) {
     hotkey: { mode: 'two_keys', start: 'ctrl+f8', stop: 'ctrl+f9', cancel: 'ctrl+f10', push_to_talk_key: 'right_cmd', push_to_talk_min_hold_seconds: 0.2 },
     hotkey_errors: {},
     defaults: { mode: 'two_keys', start: 'ctrl+f8', stop: 'ctrl+f9', cancel: 'ctrl+f10', push_to_talk_key: 'right_cmd' },
-    audio: { device: null, mute_output_on_record: false, vad_enabled: false, max_duration: 300 },
+    audio: { device: null, mute_output_on_record: false, vad_enabled: false, vad_model: 'silero', max_duration: 300 },
     clipboard: { auto_paste: true },
     audio_feedback: { enabled: true, quiet_hours_enabled: false, quiet_hours_start: '22:00', quiet_hours_end: '08:00' },
     ui: { theme: 'system', palette: 'gruvbox', language: 'en', text_scale: 1.0, start_at_login: false },
@@ -187,6 +187,7 @@ function settingsPayload(over = {}) {
       palettes: ['gruvbox', 'github', 'dracula', 'nord', 'solarized', 'catppuccin'],
       languages: [{ code: 'en', name: 'English' }, { code: 'ru', name: 'Русский' }],
       themes: ['system', 'light', 'dark'], modes: ['two_keys', 'toggle', 'push_to_talk'],
+      vad_models: ['silero', 'gigaam-vad', 'firered-vad', 'ten-vad', 'nemo-marblenet-vad'],
       ptt_solo_keys: [], max_duration_cap: 3600, min_hold_range: [0, 2],
     },
   };
@@ -466,6 +467,15 @@ describe('Settings screen', () => {
     await waitFor(() => expect(vad.getAttribute('aria-checked')).toBe('false'));
   });
 
+  it('lets the user switch the VAD model to GigaAM', async () => {
+    await open();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'VAD model' }));
+    await fireEvent.click(await screen.findByRole('option', { name: 'GigaAM VAD' }));
+
+    await waitFor(() => expect(rpc.called('settings.set')).toContainEqual({ key: 'audio.vad_model', value: 'gigaam-vad' }));
+  });
+
   it('warns when a value was saved but could not be applied to the running app', async () => {
     rpc.handlers['settings.set'] = ({ key: k, value }) => ({ key: k, value, live_error: 'clipboard gone' });
     await open();
@@ -550,7 +560,7 @@ describe('Settings screen', () => {
 
     expect(await screen.findByText('Listening… speak now (3 s)')).toBeTruthy();
     expect(screen.getByRole('meter').getAttribute('aria-valuenow')).not.toBe('0');
-    expect(screen.getByRole('button', { name: 'Test microphone' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /Test microphone/ }).disabled).toBe(true);
 
     rpc.emit('mic_test', { phase: 'done', verdict: 'quiet', peak: 0.05, rms: 0.01 });
     expect(await screen.findByText(/Very quiet/)).toBeTruthy();
@@ -619,7 +629,7 @@ describe('Settings screen', () => {
 
   it('keeps the longest-recording field inside its bounds', async () => {
     await open();
-    const field = screen.getByRole('textbox', { name: /Longest recording/ });
+    const field = screen.getByRole('spinbutton', { name: /Longest recording/ });
 
     await fireEvent.input(field, { target: { value: '99999' } });
     await fireEvent.change(field);
@@ -634,7 +644,7 @@ describe('Settings screen', () => {
 
   it('does not turn an emptied longest-recording field into "no limit"', async () => {
     await open();
-    const field = screen.getByRole('textbox', { name: /Longest recording/ });
+    const field = screen.getByRole('spinbutton', { name: /Longest recording/ });
 
     await fireEvent.input(field, { target: { value: '' } });
     await fireEvent.change(field);

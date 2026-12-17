@@ -983,20 +983,33 @@ def _drain_pushes(rt: Any, ctx: _Ctx) -> None:
             log.warning("Live inference-settings push raised: %s", exc)
 
 
-def push_vad(rt: Any, enabled: bool) -> None:
-    """Turn the silero VAD on or off in the running backend.
+def push_vad(rt: Any, enabled: bool, model: Optional[str] = None) -> None:
+    """Turn the selected VAD on or off in the running backend.
 
-    Public because the global switch lives in Settings: that screen's handler
-    calls this after it persists ``audio.vad_enabled``. The first enable
-    downloads a small model, hence the thread.
+    Public because the switch and the model picker live in Settings: that
+    screen's handler calls this after it persists ``audio.vad_enabled`` or
+    ``audio.vad_model``. The first enable downloads a small model, hence
+    the thread.
     """
-    target = getattr(getattr(rt, "backend", None), "set_vad_enabled", None)
-    if target is None:
+    from app.vad_models import normalise_vad_model
+
+    backend = getattr(rt, "backend", None)
+    if model is None:
+        config = getattr(rt, "config", None)
+        getter = getattr(config, "get_setting", None)
+        model = getter("audio", "vad_model") if callable(getter) else None
+    chosen = normalise_vad_model(model)
+    target = getattr(backend, "set_vad", None)
+    legacy = getattr(backend, "set_vad_enabled", None)
+    if target is None and legacy is None:
         return
 
     def run() -> None:
         try:
-            target(bool(enabled))
+            if callable(target):
+                target(bool(enabled), chosen)
+            else:
+                legacy(bool(enabled))
         except Exception as exc:  # pragma: no cover - defensive
             log.warning("Live VAD push raised: %s", exc)
 
@@ -1353,7 +1366,11 @@ def apply_startup(rt: Any) -> None:
         active = _active_alias(rt, cached)
         if active and cached.get(active):
             push_inference(rt, _load_settings(rt, active))
-        push_vad(rt, bool(rt.config.get_setting("audio", "vad_enabled")))
+        push_vad(
+            rt,
+            bool(rt.config.get_setting("audio", "vad_enabled")),
+            rt.config.get_setting("audio", "vad_model"),
+        )
         start_watcher(rt)
     except Exception as exc:  # pragma: no cover - startup must not fail
         log.warning("Model management startup hook failed: %s", exc)

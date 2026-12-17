@@ -300,6 +300,42 @@ def test_every_registry_entry_carries_a_known_family():
         )
 
 
+def test_gigaam_v4_cards_are_registered():
+    """Both v4 heads and their quantized variants load from the public store."""
+    from app.model_mapping import get_model
+
+    for alias, load_id, precision in (
+        ("gigaam-v4-e2e-ctc", "gigaam-v4-e2e-ctc", "float16"),
+        ("gigaam-v4-e2e-ctc-int8", "gigaam-v4-e2e-ctc", "int8"),
+        ("gigaam-v4-e2e-ctc-fp16", "gigaam-v4-e2e-ctc", "fp16"),
+        ("gigaam-v4-e2e-rnnt", "gigaam-v4-e2e-rnnt", "float16"),
+        ("gigaam-v4-e2e-rnnt-int8", "gigaam-v4-e2e-rnnt", "int8"),
+        ("gigaam-v4-e2e-rnnt-fp16", "gigaam-v4-e2e-rnnt", "fp16"),
+    ):
+        info = get_model(alias)
+        assert info.canonical == "istupakov/gigaam-v4-onnx"
+        assert info.onnx_load_id == load_id
+        assert info.compute_type == precision
+        assert info.family == "GigaAM"
+        assert info.onnx_family == "gigaam"
+        assert "Russian" in info.languages and "English" in info.languages
+
+
+def test_gigaam_multilingual_v2_cards_are_registered():
+    from app.model_mapping import get_model
+
+    for alias, precision in (
+        ("gigaam-multilingual-v2-int8", "int8"),
+        ("gigaam-multilingual-v2-fp16", "fp16"),
+    ):
+        info = get_model(alias)
+        assert info.canonical == "istupakov/gigaam-multilingual-v2-onnx"
+        assert info.onnx_load_id == "gigaam-multilingual-v2-e2e-rnnt"
+        assert info.compute_type == precision
+        assert info.family == "GigaAM"
+        assert info.onnx_family == "gigaam"
+
+
 def test_gigaam_multilingual_is_registered():
     """The reason the onnx-asr floor is 0.12.0, stated as a test.
 

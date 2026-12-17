@@ -51,7 +51,7 @@ ahead of time.
 
 ## Positioning
 
-The mechanism a neighbouring product cannot honestly copy: sixteen models of
+The mechanism a neighbouring product cannot honestly copy: twenty-five models of
 different families go through the same `OnnxAsrBackend` over
 [`onnx-asr`](https://github.com/istupakov/onnx-asr) and one ONNX Runtime.
 There is no PyTorch, NeMo or CTranslate2 in the dependency tree, and the
@@ -93,12 +93,18 @@ provider is on, to send the text.
   red pill; the active transfer stops at its next network chunk, and the
   rollback returns the card, the config and the top-bar pill to their
   previous state without waiting for the download to finish.
+- **Silence skipping.** The optional VAD step offers several ONNX detectors
+  (Silero, GigaAM, FireRed, TEN and MarbleNet); the choice is saved in
+  `audio.vad_model` and pushed live to the recognition worker.
 - **File transcription.** A separate Transcribe tab takes a file by drag and
   drop or through Browse, and the decoding runs in its own process.
 - **The tray and the window close.** The window minimises to the tray, and
   the tray icon carries the state (Idle / Recording / Processing). The full
   exit is `Cmd+Q` on macOS and an explicit Quit item in the menu; the
-  destructive actions in the history ask for a confirmation first.
+  destructive actions in the history ask for a confirmation first. The
+  capsule window exists only while a dictation is in progress or its
+  confirmation is showing: it is created on demand and destroyed when hidden,
+  so the idle app keeps one renderer instead of two.
 - **History.** Stored locally, up to 1000 entries, exported as plain text,
   opened in a dialog with the full text and a one-click copy.
 - **macOS permissions.** Two system checks at startup: Accessibility
@@ -179,7 +185,7 @@ answer:
   part of that voice rather than a softening of it.
 - **Assets:** a squircle as the app icon, drawn by `scripts/make_icons.py`
   (the generated files are committed in `desktop/`), a set of tray icons in the Idle / Recording / Processing states, the start, stop
-  and cancel sounds, and the bundled Inter font.
+  and cancel sounds, and the bundled Medeo font.
 - **The visual code is already set and working:** the `@monos/ui` kit with
   its tokens and six palettes in a light and a dark variant, the family
   colours of the model badges, icons from Lucide. It is an incumbent world

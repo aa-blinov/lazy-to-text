@@ -40,6 +40,7 @@
   // Mirrors of the stored values the switches bind to; each is reset from
   // the store when a write fails so the control never shows a lie.
   let vad = false;
+  let vadModel = 'silero';
   let mute = false;
   let autoPaste = false;
   let startAtLogin = false;
@@ -52,8 +53,17 @@
   $: s = $settings;
   $: if (s) syncFromStore(s);
 
+  const VAD_LABELS = {
+    silero: 'Silero VAD',
+    'gigaam-vad': 'GigaAM VAD',
+    'firered-vad': 'FireRed VAD',
+    'ten-vad': 'TEN VAD',
+    'nemo-marblenet-vad': 'MarbleNet VAD',
+  };
+
   function syncFromStore(value) {
     vad = value.audio.vad_enabled;
+    vadModel = value.audio.vad_model || 'silero';
     mute = value.audio.mute_output_on_record;
     autoPaste = value.clipboard.auto_paste;
     startAtLogin = Boolean(value.ui?.start_at_login);
@@ -240,6 +250,7 @@
     { value: 'dark', label: $t('Dark') },
   ];
   $: languageOptions = (s?.choices.languages ?? []).map((l) => ({ value: l.code, label: l.name }));
+  $: vadOptions = (s?.choices.vad_models ?? Object.keys(VAD_LABELS)).map((id) => ({ value: id, label: $t(VAD_LABELS[id] ?? id) }));
   $: scaleValue = s ? String(nearestScale(s.ui.text_scale, s.choices.text_scales)) : '1';
 
   function nearestScale(value, presets) {
@@ -352,13 +363,31 @@
           {/if}
 
           <SettingRow
-            label={$t('Skip silence (silero VAD)')}
-            hint={$t('Recognises the speech only and skips the silences. The first use downloads a small model.')}
+            label={$t('Skip silence (VAD)')}
+            hint={$t('Recognises the speech only and skips the silences with the chosen VAD model. The first use downloads a small model.')}
             controlEnd
           >
-            <Switch aria-label={$t('Skip silence (silero VAD)')} bind:checked={vad} on:change={(e) => save('audio.vad_enabled', e.detail, () => (vad = !e.detail))}>
+            <Switch aria-label={$t('Skip silence (VAD)')} bind:checked={vad} on:change={(e) => save('audio.vad_enabled', e.detail, () => (vad = !e.detail))}>
               {vad ? $t('On') : $t('Off')}
             </Switch>
+          </SettingRow>
+
+          <SettingRow
+            label={$t('VAD model')}
+            hint={$t('The detector that cuts silence before transcription. GigaAM VAD is the newest Sber detector; Silero is the lightest.')}
+          >
+            <Select
+              class="w-56 max-w-full"
+              size="sm"
+              placeholder={$t('VAD model')}
+              options={vadOptions}
+              value={vadModel}
+              on:change={(e) => {
+                const previous = vadModel;
+                vadModel = e.detail.value;
+                save('audio.vad_model', e.detail.value, () => (vadModel = previous));
+              }}
+            />
           </SettingRow>
 
           <SettingRow

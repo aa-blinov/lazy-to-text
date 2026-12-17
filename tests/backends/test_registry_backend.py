@@ -363,6 +363,15 @@ def test_compute_type_float16_maps_to_no_quantization(
     assert patch_builder[0].kwargs.get("quantization") is None
 
 
+def test_compute_type_fp16_maps_to_fp16_quantization(
+    patch_builder, patch_registry,
+):
+    from app.backends.registry_backend import RegistryBackend
+
+    RegistryBackend(model="whisper-model", compute_type="fp16")
+    assert patch_builder[0].kwargs.get("quantization") == "fp16"
+
+
 def test_compute_type_int8_float16_maps_to_int8_quantization(
     patch_builder, patch_registry,
 ):

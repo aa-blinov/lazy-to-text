@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import {
     PageHeader, SearchField, Select, Notice, Button, EmptyState, Skeleton, Grid,
-    AlertDialog
+    AlertDialog, Drawer
   } from '@monos/ui';
   import { toast } from '../lib/toast.js';
   import { call } from '../lib/rpc.js';
@@ -21,7 +21,6 @@
   import DownloadProgress from '../components/models/DownloadProgress.svelte';
   import StorageCard from '../components/models/StorageCard.svelte';
   import InferenceSettings from '../components/models/InferenceSettings.svelte';
-  import SlideDrawer from '../components/SlideDrawer.svelte';
 
   let query = '';
   let language = '';
@@ -243,15 +242,23 @@
   {/if}
 </div>
 
-<SlideDrawer open={drawer} title={$t('Storage')} on:close={() => (drawer = false)}>
+<Drawer
+  open={drawer}
+  title={$t('Storage')}
+  closeLabel={$t('Close')}
+  class="l2t-drawer"
+  on:close={() => (drawer = false)}
+>
   <div class="flex flex-col gap-6">
     <StorageCard />
   </div>
-</SlideDrawer>
+</Drawer>
 
-<SlideDrawer
+<Drawer
   open={settingsCard !== null}
   title={settingsCard ? $t(settingsCard.display_name) : ''}
+  closeLabel={$t('Close')}
+  class="l2t-drawer"
   on:close={() => (settingsAlias = null)}
 >
   {#if settingsCard}
@@ -261,7 +268,7 @@
       on:change={(e) => saveInference(settingsCard.alias, e.detail)}
     />
   {/if}
-</SlideDrawer>
+</Drawer>
 
 <AlertDialog
   open={pending !== null}

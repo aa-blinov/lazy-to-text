@@ -481,11 +481,11 @@ def test_the_licences_that_must_travel_are_in_the_package():
     assert shipped["THIRD_PARTY_NOTICES.md"] == "../THIRD_PARTY_NOTICES.md"
     assert shipped["LICENSE"] == "../LICENSE"
     assert shipped["licenses"] == "licenses"
-    for name in ("GPL-2.0.txt", "OFL-Inter.txt", "OFL-JetBrains-Mono.txt", "OFL-Source-Serif-4.txt"):
+    for name in ("GPL-2.0.txt", "OFL-Medeo.txt"):
         assert (_DESKTOP / "licenses" / name).stat().st_size > 1000, name
     assert "GNU GENERAL PUBLIC LICENSE" in (_DESKTOP / "licenses" / "GPL-2.0.txt").read_text(encoding="utf-8")
     notices = (_ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    for needle in ("ffmpeg", "--enable-gpl", "GPL-2.0.txt", "SIL Open Font License", "JetBrains Mono",
+    for needle in ("ffmpeg", "--enable-gpl", "GPL-2.0.txt", "SIL Open Font License", "Medeo",
                    "Heroicons", "LICENSE.electron.txt", "LICENSES.chromium.html", "pynput", "source code"):
         assert needle in notices, needle
     assert (_ROOT / "LICENSE").is_file()

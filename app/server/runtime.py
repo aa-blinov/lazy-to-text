@@ -90,6 +90,7 @@ class Runtime:
         self.instance_handle: Any = None
         self.log_path = ""
         self._stop = threading.Event()
+        self._level_wake = threading.Event()
         self._threads: list[threading.Thread] = []
         self._last_state: Optional[str] = None
         self._loading_started = 0.0
@@ -197,6 +198,7 @@ class Runtime:
 
     def shutdown(self) -> None:
         self._stop.set()
+        self._level_wake.set()
         if self.config is not None:
             try:
                 self.config.flush_pending_writes()
@@ -294,6 +296,10 @@ class Runtime:
             state = self.state()
             if state != self._last_state:
                 self._last_state = state
+                if state == "recording":
+                    # Wake the level loop only while there is a level to read;
+                    # in idle it sleeps instead of polling 20 times a second.
+                    self._level_wake.set()
                 if state == "model_loading":
                     self._loading_started = time.monotonic()
                     from app.server.handlers.models import _ctx
@@ -316,17 +322,20 @@ class Runtime:
                 bus.emit("engine", engine)
 
     def _level_loop(self) -> None:
-        while not self._stop.wait(_LEVEL_S):
+        while not self._stop.is_set():
             if self._last_state != "recording":
+                self._level_wake.wait()
+                self._level_wake.clear()
                 continue
             recorder = getattr(self.state_manager, "audio_recorder", None)
             getter = getattr(recorder, "current_input_level", None)
-            if not callable(getter):
-                continue
-            try:
-                bus.emit("level", {"level": float(getter())})
-            except Exception:  # pragma: no cover — defensive
-                continue
+            if callable(getter):
+                try:
+                    bus.emit("level", {"level": float(getter())})
+                except Exception:  # pragma: no cover - defensive
+                    pass
+            if self._stop.wait(_LEVEL_S):
+                return
 
     def _resource_loop(self) -> None:
         while True:

@@ -148,8 +148,10 @@ def test_get_reports_every_value_the_screen_shows():
     assert out["ui"] == {"theme": "system", "palette": "gruvbox", "language": "en",
                          "text_scale": 1.0, "start_at_login": False}
     assert out["audio"]["vad_enabled"] is False
+    assert out["audio"]["vad_model"] == "silero"
     assert out["clipboard"]["auto_paste"] is False
     assert out["choices"]["palettes"] == list(ui_prefs.PALETTES)
+    assert "gigaam-vad" in out["choices"]["vad_models"]
     assert out["hotkey_errors"] == {}
 
 
@@ -352,12 +354,26 @@ def test_the_vad_switch_is_pushed_to_the_backend(monkeypatch):
     from app.server.handlers import models
 
     seen = []
-    monkeypatch.setattr(models, "push_vad", lambda rt, value: seen.append(value))
+    monkeypatch.setattr(models, "push_vad", lambda rt, value, *rest: seen.append((value, *rest)))
     rt = _rt()
 
     _set(rt, "audio.vad_enabled", True)
 
-    assert rt.config.data["audio"]["vad_enabled"] is True and seen == [True]
+    assert rt.config.data["audio"]["vad_enabled"] is True and seen == [(True, "silero")]
+
+
+def test_the_vad_model_picker_is_pushed_to_the_backend(monkeypatch):
+    from app.server.handlers import models
+
+    seen = []
+    monkeypatch.setattr(models, "push_vad", lambda rt, value, *rest: seen.append((value, *rest)))
+    rt = _rt()
+    rt.config.data["audio"]["vad_enabled"] = True
+
+    _set(rt, "audio.vad_model", "gigaam-vad")
+
+    assert rt.config.data["audio"]["vad_model"] == "gigaam-vad"
+    assert seen == [(True, "gigaam-vad")]
 
 
 def test_muting_the_output_is_refused_where_the_platform_cannot(monkeypatch):
@@ -439,7 +455,7 @@ def test_the_minimum_hold_goes_to_the_listener():
 
 @pytest.mark.parametrize("key,value", [
     ("ui.theme", "neon"), ("ui.palette", "nope"), ("ui.language", "de"),
-    ("clipboard.auto_paste", "yes"), ("audio.vad_enabled", 1), ("nope.nope", True),
+    ("clipboard.auto_paste", "yes"), ("audio.vad_enabled", 1), ("audio.vad_model", "nope"), ("nope.nope", True),
 ])
 def test_a_value_outside_the_allowed_set_is_refused(key, value):
     rt = _rt()
@@ -950,7 +966,7 @@ def test_a_stored_value_of_the_wrong_type_does_not_break_settings_get():
     rt = _rt()
     data = rt.config.data
     data["audio"].update(max_duration="abc", device="usb", mute_output_on_record="yes",
-                         vad_enabled=3)
+                         vad_enabled=3, vad_model="not-a-vad")
     data["hotkey"].update(push_to_talk_min_hold_seconds="abc", start_recording_hotkey=5,
                           stop_recording_hotkey=[1], cancel_recording_hotkey={"a": 1},
                           push_to_talk_key=7, mode=9)
@@ -961,6 +977,7 @@ def test_a_stored_value_of_the_wrong_type_does_not_break_settings_get():
 
     assert out["audio"]["max_duration"] == 300 and out["audio"]["device"] is None
     assert out["audio"]["mute_output_on_record"] is False
+    assert out["audio"]["vad_model"] == "silero"
     assert out["hotkey"]["push_to_talk_min_hold_seconds"] == 0.2
     assert out["hotkey"]["start"] == "" and out["hotkey"]["mode"] in hotkey_rules.MODES
     assert out["clipboard"]["auto_paste"] is False

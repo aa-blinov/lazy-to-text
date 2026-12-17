@@ -25,6 +25,7 @@ from app import hotkey_rules, macos_permissions, ui_prefs
 from app.hotkey_rules import Issue
 from app.server.events import bus
 from app.server.rpc import RpcError, method, need
+from app.vad_models import VAD_MODEL_IDS, normalise_vad_model
 
 log = logging.getLogger(__name__)
 
@@ -192,6 +193,7 @@ def _read(rt: Any) -> Dict[str, Any]:
                        and not isinstance(audio.get("device"), bool) else None),
             "mute_output_on_record": _as_bool(audio.get("mute_output_on_record"), False),
             "vad_enabled": _as_bool(audio.get("vad_enabled"), False),
+            "vad_model": normalise_vad_model(audio.get("vad_model")),
             "max_duration": _as_int(audio.get("max_duration", 300), 300,
                                     0, _MAX_DURATION_CAP_S),
         },
@@ -229,6 +231,7 @@ def _read(rt: Any) -> Dict[str, Any]:
             ),
             "max_duration_cap": _MAX_DURATION_CAP_S,
             "min_hold_range": list(_MIN_HOLD_RANGE_S),
+            "vad_models": list(VAD_MODEL_IDS),
         },
     }
 
@@ -514,7 +517,17 @@ def _apply_mute(rt: Any, value: bool) -> None:
 def _apply_vad(rt: Any, value: bool) -> None:
     from app.server.handlers import models
 
-    models.push_vad(rt, value)
+    models.push_vad(
+        rt, value, rt.config.get_setting("audio", "vad_model"),
+    )
+
+
+def _apply_vad_model(rt: Any, value: str) -> None:
+    from app.server.handlers import models
+
+    models.push_vad(
+        rt, bool(rt.config.get_setting("audio", "vad_enabled")), value,
+    )
 
 
 def _apply_max_duration(rt: Any, value: int) -> None:
@@ -599,6 +612,12 @@ def _norm_language(value: Any) -> str:
     return value
 
 
+def _norm_vad_model(value: Any) -> str:
+    if value not in VAD_MODEL_IDS:
+        raise RpcError("bad_params", f"vad_model must be one of {', '.join(VAD_MODEL_IDS)}")
+    return value
+
+
 # key -> (section, name, normalise, apply live or None)
 _SETTERS = {
     "clipboard.auto_paste": ("clipboard", "auto_paste", _flag, _apply_auto_paste),
@@ -606,6 +625,7 @@ _SETTERS = {
         "audio", "mute_output_on_record", _check_mute_supported, _apply_mute,
     ),
     "audio.vad_enabled": ("audio", "vad_enabled", _flag, _apply_vad),
+    "audio.vad_model": ("audio", "vad_model", _norm_vad_model, _apply_vad_model),
     "audio.max_duration": ("audio", "max_duration", _norm_max_duration, _apply_max_duration),
     "audio_feedback.enabled": ("audio_feedback", "enabled", _flag, _apply_feedback),
     "audio_feedback.quiet_hours_enabled": (

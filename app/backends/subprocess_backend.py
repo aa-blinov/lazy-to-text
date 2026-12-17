@@ -129,6 +129,9 @@ class SubprocessBackend:
         self._event_callback: Optional[Callable[[str], None]] = None
         self._last_inference_settings: Any = None
         self._vad_wanted = False
+        from app.vad_models import DEFAULT_VAD_MODEL
+
+        self._vad_model = DEFAULT_VAD_MODEL
         self._status_before_death = "stopped"
 
         # State for the reader thread + command pipeline.
@@ -512,7 +515,7 @@ class SubprocessBackend:
         for cmd in (
             ("update_inference_settings", self._last_inference_settings)
             if self._last_inference_settings is not None else None,
-            ("set_vad_enabled", True) if self._vad_wanted else None,
+            ("set_vad", True, self._vad_model) if self._vad_wanted else None,
         ):
             if cmd is None:
                 continue
@@ -764,20 +767,28 @@ class SubprocessBackend:
                 self._status_cache = "stopped"
 
     def set_vad_enabled(self, enabled: bool) -> None:
-        """Turn the silero VAD on or off in the worker.
+        """Turn the selected VAD on or off in the worker."""
+        self.set_vad(enabled, self._vad_model)
+
+    def set_vad(self, enabled: bool, model: Optional[str] = None) -> None:
+        """Turn a VAD on or off, and pick which detector the worker loads.
 
         The worker may have to download the VAD model the first time,
-        so this gets a generous timeout of its own — the call runs on a
+        so this gets a generous timeout of its own - the call runs on a
         background thread, never on the UI thread.
         """
+        from app.vad_models import normalise_vad_model
+
+        chosen = normalise_vad_model(model if model is not None else self._vad_model)
         self._vad_wanted = bool(enabled)
+        self._vad_model = chosen
         try:
             self._send_cmd(
-                ("set_vad_enabled", bool(enabled)),
+                ("set_vad", bool(enabled), chosen),
                 timeout=_VAD_TIMEOUT,
             )
-        except Exception as exc:  # pragma: no cover — defensive
-            log.warning("set_vad_enabled on subprocess raised: %s", exc)
+        except Exception as exc:  # pragma: no cover - defensive
+            log.warning("set_vad on subprocess raised: %s", exc)
 
     def update_inference_settings(self, settings: Any) -> None:
         self._last_inference_settings = settings

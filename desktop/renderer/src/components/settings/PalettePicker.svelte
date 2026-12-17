@@ -37,7 +37,7 @@
       tabindex={value === name || (!choices.includes(value) && index === 0) ? 0 : -1}
       class="flex flex-col gap-1.5 rounded-ui border p-2 text-left text-xs transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 {value === name
         ? 'border-ink bg-surface'
-        : 'border-line hover:border-line-strong'}"
+        : 'border-line-control hover:border-ink-faint'}"
       on:click={() => dispatch('change', name)}
       on:keydown={(e) => onKeydown(e, index)}
     >

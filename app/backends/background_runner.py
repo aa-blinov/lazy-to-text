@@ -123,6 +123,7 @@ class BackgroundTranscriber:
             kwargs.get("model"), kwargs.get("compute_type"), kwargs.get("device"),
             kwargs.get("language"), kwargs.get("beam_size"),
             repr(self._main._last_inference_settings), bool(self._main._vad_wanted),
+            getattr(self._main, "_vad_model", None),
         )
 
     def _make(self) -> Any:
@@ -143,7 +144,11 @@ class BackgroundTranscriber:
         if settings is not None:
             worker.update_inference_settings(settings)
         if self._main._vad_wanted:
-            worker.set_vad_enabled(True)
+            set_vad = getattr(worker, "set_vad", None)
+            if callable(set_vad):
+                set_vad(True, getattr(self._main, "_vad_model", None))
+            else:
+                worker.set_vad_enabled(True)
         worker.load()
 
     def _acquire(self, epoch: int) -> Any:

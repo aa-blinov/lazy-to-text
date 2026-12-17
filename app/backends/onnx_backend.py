@@ -55,10 +55,9 @@ from app.model_downloader import (
     quantization_for, variant_present,
 )
 from app.utils import complete_snapshot, materialize_flat_model
+from app.vad_models import DEFAULT_VAD_MODEL, VAD_BY_ID, normalise_vad_model
 
 log = logging.getLogger(__name__)
-
-_VAD_REPO = "istupakov/silero-vad-onnx"
 
 # Minimal valid ONNX model: float32[1] -> Identity -> float32[1].
 # Generated once with raw protobuf wire encoding; verified with
@@ -215,11 +214,13 @@ class OnnxAsrBackend:
         # successful load.
         self._active_provider: Optional[str] = None
         self._inference_settings = ParakeetInferenceSettings()
-        # The silero VAD, when the user asked for it.  ``None`` means
-        # "not loaded" *or* "not wanted" — the two are told apart by
-        # ``_vad_enabled``, which is the user's switch.
+        # The VAD, when the user asked for one.  ``None`` means "not
+        # loaded" *or* "not wanted" - the two are told apart by
+        # ``_vad_enabled``, which is the user's switch; ``_vad_model``
+        # names which detector to load.
         self._vad = None
         self._vad_enabled = False
+        self._vad_model = DEFAULT_VAD_MODEL
 
     # ---- public API ---------------------------------------------------------
 
@@ -441,43 +442,52 @@ class OnnxAsrBackend:
         self.load()
 
     def set_vad_enabled(self, enabled: bool) -> None:
-        """Turn the silero VAD on or off for the next transcription.
+        """Turn the selected VAD on or off for the next transcription."""
+        self.set_vad(enabled, self._vad_model)
 
-        The VAD is a second ONNX model, and on the first use it is
-        downloaded (about 1-2 MB, into the app's own hub cache).  That
-        happens here, not inside ``transcribe``, so the download is
-        never part of a dictation: the caller pushes this on a
-        background thread and the user keeps typing.
+    def set_vad(self, enabled: bool, model: Optional[str] = None) -> None:
+        """Turn a VAD on or off, and pick which detector to load.
 
-        A failure to load is not fatal. The feature stays off and the
-        reason is in the log — a dictation that works without the VAD
+        Switching the model while the VAD is on drops the old detector and
+        loads the new one on this background thread, so a dictation never
+        waits for the download. A failure to load is not fatal: the feature
+        stays off and the reason is in the log - a dictation without a VAD
         beats no dictation.
         """
         enabled = bool(enabled)
+        chosen = normalise_vad_model(model if model is not None else self._vad_model)
         with self._lock:
+            previous = self._vad_model
             self._vad_enabled = enabled
-            if not enabled:
+            self._vad_model = chosen
+            if not enabled or previous != chosen:
                 self._vad = None
         if enabled:
             self._ensure_vad()
 
     def _ensure_vad(self) -> None:
-        """Load the silero VAD, once.  Never raises."""
+        """Load the selected VAD, once.  Never raises."""
         with self._lock:
             if self._vad is not None or not self._vad_enabled:
                 return
+            model_id = normalise_vad_model(self._vad_model)
+        spec = VAD_BY_ID.get(model_id)
+        if spec is None:
+            log.warning("Unknown VAD model %r - keeping the VAD off", model_id)
+            return
         try:
             import onnx_asr  # type: ignore[import]
 
-            log.info("Loading the silero VAD (first use downloads it)")
-            path = ensure_model_downloaded(_VAD_REPO, "silero-vad", None)
-            vad = onnx_asr.load_vad("silero", path)
+            log.info("Loading the %s VAD (first use downloads it)", spec.label)
+            path = ensure_model_downloaded(spec.repo, spec.id, None)
+            vad = onnx_asr.load_vad(spec.id, path)
         except Exception as exc:
-            log.warning("Could not load the silero VAD: %s", exc, exc_info=True)
+            log.warning("Could not load the %s VAD: %s", spec.label, exc, exc_info=True)
             return
         with self._lock:
-            self._vad = vad
-        log.info("silero VAD ready")
+            if self._vad_model == model_id and self._vad_enabled:
+                self._vad = vad
+        log.info("%s VAD ready", spec.label)
 
     def update_inference_settings(self, settings) -> None:
         """Apply a new settings bundle.  Effect is per-call: the next
@@ -746,6 +756,9 @@ class OnnxAsrBackend:
                 )
             flat = snapshot
         kwargs["path"] = flat
+        # The flat copy is the model directory itself, so no repository
+        # subfolder (Orukeet's Hub spec selects one) applies to it.
+        kwargs["subfolder"] = ""
         return kwargs
 
     def _resolve_providers(self) -> Optional[list]:

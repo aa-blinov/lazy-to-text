@@ -401,6 +401,13 @@ def _worker_main(child_conn: "Connection") -> None:
                 backend.cancel_load()
                 _push_status(backend)
                 reply("ok", None)
+            elif op == "set_vad":
+                target = getattr(backend, "set_vad", None)
+                if callable(target):
+                    target(bool(args[0]), args[1] if len(args) > 1 else None)
+                else:
+                    backend.set_vad_enabled(bool(args[0]))
+                reply("ok", None)
             elif op == "set_vad_enabled":
                 backend.set_vad_enabled(bool(args[0]))
                 reply("ok", None)

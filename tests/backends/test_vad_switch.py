@@ -56,6 +56,24 @@ def test_turning_the_vad_on_loads_the_silero_model(monkeypatch):
     assert fake_module.load_vad.call_args.args[1] is not None
 
 
+def test_switching_the_vad_model_loads_the_chosen_detector(monkeypatch):
+    backend, _, fake_module = _backend_with_model(monkeypatch)
+
+    backend.set_vad(True, "gigaam-vad")
+
+    fake_module.load_vad.assert_called_once()
+    assert fake_module.load_vad.call_args.args[0] == "gigaam-vad"
+    assert fake_module.load_vad.call_args.args[1] is not None
+
+
+def test_an_unknown_vad_model_falls_back_to_silero(monkeypatch):
+    backend, _, fake_module = _backend_with_model(monkeypatch)
+
+    backend.set_vad(True, "not-a-vad")
+
+    assert fake_module.load_vad.call_args.args[0] == "silero"
+
+
 def test_turning_the_vad_off_drops_it(monkeypatch):
     backend, fake_model, _ = _backend_with_model(monkeypatch)
     backend.set_vad_enabled(True)

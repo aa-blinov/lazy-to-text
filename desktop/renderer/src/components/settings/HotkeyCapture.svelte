@@ -143,7 +143,7 @@
           ? 'border-danger'
           : listening
             ? 'border-ink'
-            : 'border-line hover:border-line-strong'} {disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} bg-canvas text-ink"
+            : 'border-line-control hover:border-ink-faint'} {disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} bg-canvas text-ink"
         on:click={begin}
         on:keydown={onKeydown}
         on:keyup={onKeyup}
