@@ -7,7 +7,33 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
-## 0.2.49 — 2026-12-02
+## 0.2.50 - 2026-12-18
+
+### Added
+
+- Several selectable voice-activity detectors: Silero, GigaAM VAD, FireRed VAD,
+  TEN VAD and MarbleNet VAD. The choice lives in `audio.vad_model` and is
+  pushed live to the recognition worker; the first use of a detector downloads
+  its small model in the background.
+- Quantized INT8 and FP16 cards for GigaAM v4 CTC and RNN-T, plus the new
+  GigaAM Multilingual v2 cards in INT8 (767 MB) and FP16 (1.5 GB), covering
+  21 languages with punctuation. Measured on FLEURS-ru: INT8 2.9% WER and
+  RTF 0.032, FP16 3.1% WER and RTF 0.080.
+- All new model files, revisions and hashes are mirrored to the public model
+  store and listed in the manifest and catalogue pages.
+
+### Changed
+
+- Updated `@monos/ui` to 3.10.0, replaced the local slide drawer with the
+  kit's Drawer and switched the licence notices to the Medeo font files.
+- Lower idle footprint: the recording capsule is created and destroyed on
+  demand, and the microphone level loop sleeps in idle instead of polling
+  twenty times a second.
+- `onnx-asr` moved to the v0.13.0 release with the new model and VAD loaders,
+  and the local model path is passed with an empty subfolder so flat model
+  directories resolve consistently.
+
+## 0.2.49 - 2026-12-02
 
 ### Fixed
 
