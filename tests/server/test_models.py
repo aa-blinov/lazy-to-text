@@ -159,6 +159,26 @@ def test_the_catalogue_carries_every_card_field_in_display_order(disk):
     assert {l["code"] for l in result["languages"]} >= {None, "ru", "en"}
 
 
+def test_the_catalogue_lists_every_vad_detector_with_cache_state(monkeypatch):
+    monkeypatch.setattr(
+        "app.utils.complete_snapshot",
+        lambda canonical: object() if canonical == "istupakov/gigaam-vad-onnx" else None,
+    )
+    rt = _rt(audio={"vad_enabled": True, "vad_model": "gigaam-vad"})
+
+    vads = models.list_models(rt, {})["vad_models"]
+
+    assert [v["id"] for v in vads] == [
+        "silero", "gigaam-vad", "firered-vad", "ten-vad", "nemo-marblenet-vad",
+    ]
+    gigaam = next(v for v in vads if v["id"] == "gigaam-vad")
+    silero = next(v for v in vads if v["id"] == "silero")
+    assert gigaam["selected"] is True and gigaam["cached"] is True
+    assert silero["selected"] is False and silero["cached"] is False
+    assert gigaam["size_mb"] > 0
+    assert all(v["url"].startswith("https://f003.backblazeb2.com/") for v in vads)
+
+
 def test_an_unmeasured_model_renders_blank_rather_than_zero(disk, monkeypatch):
     monkeypatch.setattr("app.model_mapping.MEASURED", {})
     rt = _rt()

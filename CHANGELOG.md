@@ -7,6 +7,15 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.54 - 2026-12-18
+
+### Added
+
+- The Models catalogue now lists all five selectable VAD detectors (Silero,
+  GigaAM VAD, FireRed VAD, TEN VAD and MarbleNet VAD) with their download
+  size and cached state. A Use button saves the detector and turns silence
+  skipping on; the first use downloads the tiny model.
+
 ## 0.2.53 - 2026-12-18
 
 ### Fixed

@@ -2,15 +2,15 @@
   import { onMount } from 'svelte';
   import {
     PageHeader, SearchField, Select, Notice, Button, EmptyState, Skeleton, Grid,
-    AlertDialog, Drawer
+    Card, Badge, AlertDialog, Drawer
   } from '@monos/ui';
   import { toast } from '../lib/toast.js';
   import { call } from '../lib/rpc.js';
   import { t } from '../lib/i18n.js';
-  import { state as appState, progress, engine } from '../lib/backend.js';
+  import { state as appState, progress, engine, snapshot, patchConfig } from '../lib/backend.js';
   import {
     catalogue, languages, modelState, loaded, loadError, loadModels, wire, fmt, formatBytes,
-    selectModel, downloadModel, cancelLoad, saveInference, downloadFigures,
+    formatSize, selectModel, downloadModel, cancelLoad, saveInference, downloadFigures,
     diarizationProgress, DIARIZATION,
   } from '../components/models/store.js';
   import {
@@ -116,6 +116,21 @@
     }
   }
 
+  $: vadModels = $modelState.vad_models ?? [];
+
+  async function chooseVad(vad) {
+    try {
+      await call('settings.set', { key: 'audio.vad_model', value: vad.id });
+      patchConfig('audio', 'vad_model', vad.id);
+      if (!$snapshot?.config?.audio?.vad_enabled) {
+        await call('settings.set', { key: 'audio.vad_enabled', value: true });
+        patchConfig('audio', 'vad_enabled', true);
+      }
+    } catch (err) {
+      toast({ title: $t('The VAD model could not be switched'), description: err?.message || '', tone: 'danger' });
+    }
+  }
+
   async function confirmDelete() {
     const alias = pending.alias;
     deleteBusy = true;
@@ -180,6 +195,47 @@
       </span>
     </div>
   </div>
+
+  {#if $loaded && vadModels.length}
+    <section class="flex flex-col gap-3" data-testid="vad-models">
+      <div class="flex items-center gap-3">
+        <h2 class="text-xs uppercase tracking-widest text-ink-soft">{$t('VAD models')} ({vadModels.length})</h2>
+        <span class="h-px flex-1 bg-line" aria-hidden="true"></span>
+      </div>
+      <p class="text-xs text-ink-faint">{$t('Cuts silence before transcription. Selecting one turns silence skipping on; it downloads on first use.')}</p>
+      <Grid min="min(17rem, 100%)" gap="lg">
+        {#each vadModels as vad (vad.id)}
+          <Card class="flex h-full flex-col gap-2" data-testid="vad-card" data-vad={vad.id}>
+            <div class="flex items-center gap-2">
+              <h3 class="min-w-0 flex-1 truncate text-base font-bold" title={$t(vad.label)}>{$t(vad.label)}</h3>
+              {#if vad.selected}
+                <Badge tone="success" dot>{$t('Active')}</Badge>
+              {:else if vad.cached}
+                <Badge tone="success" dot>{$t('Downloaded')}</Badge>
+              {/if}
+            </div>
+            <p class="text-xs text-ink-soft">{formatSize(vad.size_mb)}</p>
+            <div class="mt-auto flex items-center gap-3 pt-1">
+              <a
+                href={vad.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mr-auto text-xs text-accent-text underline underline-offset-2"
+                title={vad.canonical}
+              >{$t('Public model files')}</a>
+              {#if !vad.selected}
+                <Button
+                  size="sm"
+                  aria-label={$t('Use') + ' ' + $t(vad.label)}
+                  on:click={() => chooseVad(vad)}
+                >{$t('Use')}</Button>
+              {/if}
+            </div>
+          </Card>
+        {/each}
+      </Grid>
+    </section>
+  {/if}
 
   {#if $loadError}
     <Notice tone="danger" title={$t('The catalogue could not be loaded')}>

@@ -283,6 +283,45 @@ def _engine_ready(rt: Any) -> bool:
         return False
 
 
+def _vad_cards(rt: Any) -> List[Dict[str, Any]]:
+    """The selectable VAD detectors for the catalogue, with their mirror
+    size and whether their tiny model is already on disk."""
+    from app.model_downloader import _manifest
+    from app.utils import complete_snapshot
+    from app.vad_models import VAD_MODELS, normalise_vad_model
+
+    try:
+        selected = normalise_vad_model(
+            rt.config.get_setting("audio", "vad_model")
+        )
+    except Exception:  # pragma: no cover - defensive
+        selected = "silero"
+    manifest = _manifest()
+    files = manifest.get("files", [])
+    cards = manifest.get("cards", {})
+    out: List[Dict[str, Any]] = []
+    for spec in VAD_MODELS:
+        entry = cards.get(f"{spec.id}|", {})
+        wanted = set(entry.get("files", []))
+        size = sum(
+            int(item["size"]) for item in files
+            if item["repo"] == spec.repo and item["path"] in wanted
+        )
+        out.append({
+            "id": spec.id,
+            "label": spec.label,
+            "canonical": spec.repo,
+            "size_mb": round(size / (1024 * 1024), 1) if size else 0,
+            "cached": complete_snapshot(spec.repo) is not None,
+            "selected": spec.id == selected,
+            "url": (
+                "https://f003.backblazeb2.com/file/lazy-to-text-models/"
+                f"lazy-to-text/catalog/{spec.repo.replace('/', '--')}.html"
+            ),
+        })
+    return out
+
+
 def _state(rt: Any, cached: Optional[Dict[str, bool]] = None) -> Dict[str, Any]:
     ctx = _ctx(rt)
     cached = cached if cached is not None else _cached_map()
@@ -298,6 +337,7 @@ def _state(rt: Any, cached: Optional[Dict[str, bool]] = None) -> Dict[str, Any]:
         "diarization_downloading": ctx.diarization_downloading,
         "last_load": ctx.last_load,
         "ready": _engine_ready(rt),
+        "vad_models": _vad_cards(rt),
     }
 
 
@@ -1036,6 +1076,12 @@ def _drain_vad_pushes(rt: Any, ctx: _Ctx) -> None:
                 target(enabled, chosen)
             else:
                 legacy(enabled)
+            # The detector may have been downloaded on this call; publish the
+            # catalogue state so its card flips from "not installed" at once.
+            try:
+                _publish(rt)
+            except Exception:  # pragma: no cover - defensive
+                pass
         except Exception as exc:  # pragma: no cover - defensive
             log.warning("Live VAD push raised: %s", exc)
 

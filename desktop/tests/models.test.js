@@ -67,6 +67,7 @@ function scripted(over = {}) {
     'models.delete': () => ({ started: true }),
     'models.inference.set': (p) => ({ alias: p.alias, kind: 'whisper', values: { language: p.values.language ?? null, vad_filter: true, beam_size: 5, temperature: 0, initial_prompt: null }, pushed: true }),
     'models.storage.get': () => ({ path: '/m', is_default: true, size_bytes: null, busy: false }),
+    'settings.set': (p) => ({ key: p.key, value: p.value, live_error: null }),
     'firstrun.status': () => ({ show: true, candidate: 'rec', hotkeys: { start: 'ctrl+f2', stop: 'ctrl+f3' } }),
     'firstrun.defer': () => ({ deferred: true }),
     'firstrun.complete': () => ({ complete: true }),
@@ -148,6 +149,30 @@ describe('Models', () => {
     expect(multi.textContent).toContain('Delete');
     expect(rec.textContent).not.toContain('Delete'); // the active card cannot be deleted
     expect(screen.getByText('Showing 4 of 4 models')).toBeTruthy();
+  });
+
+  it('lists the VAD detectors in the catalogue and lets one be chosen', async () => {
+    const vads = [
+      { id: 'silero', label: 'Silero VAD', canonical: 'istupakov/silero-vad-onnx', size_mb: 2.2, cached: true, selected: true, url: 'https://example.test/silero.html' },
+      { id: 'gigaam-vad', label: 'GigaAM VAD', canonical: 'istupakov/gigaam-vad-onnx', size_mb: 7.7, cached: false, selected: false, url: 'https://example.test/gigaam.html' },
+    ];
+    scripted({
+      'models.list': () => ({
+        models: CARDS,
+        vad_models: vads,
+        languages: [{ label: 'Auto-detect', code: null }],
+        active: 'rec', state: 'idle', loading: false,
+        cached: { rec: true, tiny: false, multi: true, blank: false }, deleting: [], storage_busy: false,
+      }),
+    });
+    render(Models);
+    await screen.findByTestId('vad-models');
+    expect(document.querySelector('[data-vad="silero"]').textContent).toContain('Active');
+    expect(document.querySelector('[data-vad="gigaam-vad"]').textContent).toContain('7.7 MB');
+
+    await fireEvent.click(document.querySelector('[data-vad="gigaam-vad"] button'));
+    await waitFor(() => expect(calls.some(([m, p]) => m === 'settings.set' && p.key === 'audio.vad_model' && p.value === 'gigaam-vad')).toBe(true));
+    await waitFor(() => expect(calls.some(([m, p]) => m === 'settings.set' && p.key === 'audio.vad_enabled' && p.value === true)).toBe(true));
   });
 
   it('opens Storage in the kit Drawer and closes it on Escape', async () => {

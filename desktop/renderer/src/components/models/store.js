@@ -18,6 +18,7 @@ export const modelState = writable({
   deleting: [],
   storage_busy: false,
   diarization_downloading: false,
+  vad_models: [],
 });
 /** Bytes of the diarization model so far: {current, total, elapsed}. */
 export const diarizationProgress = writable({ current: 0, total: 0, elapsed: 0 });
@@ -97,6 +98,7 @@ export async function loadModels() {
       deleting: result.deleting,
       storage_busy: result.storage_busy,
       diarization_downloading: Boolean(result.diarization_downloading),
+      vad_models: result.vad_models ?? [],
     });
     loadError.set('');
     loaded.set(true);

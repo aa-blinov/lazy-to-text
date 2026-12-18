@@ -454,5 +454,11 @@
   "Sber GigaAM v4 RNN-T quantized to INT8. Measured 4.9% WER and RTF 0.041 on 400 Golos clips for the same graph; the accurate head in a 241 MB download.": "Sber GigaAM v4 RNN-T, квантованная в INT8. Замер: 4,9% WER и RTF 0,041 на 400 клипах Golos для того же графа; точная голова, загрузка 241 МБ.",
   "Sber GigaAM v4 RNN-T in half precision. Measured 4.9% WER and RTF 0.041 on 400 Golos clips for the same graph; the accurate head in a 459 MB download.": "Sber GigaAM v4 RNN-T в половинной точности. Замер: 4,9% WER и RTF 0,041 на 400 клипах Golos для того же графа; точная голова, загрузка 459 МБ.",
   "Sber GigaAM Multilingual v2 quantized to INT8, 21 languages with punctuation. Measured 2.9% WER, RTF 0.032 on 100 FLEURS-ru clips; the compact multilingual card.": "Sber GigaAM Multilingual v2, квантованная в INT8, 21 язык с пунктуацией. Замер: 2,9% WER, RTF 0,032 на 100 клипах FLEURS-ru; компактная мультиязычная карточка.",
-  "Sber GigaAM Multilingual v2 in half precision, 21 languages with punctuation. Measured 3.1% WER, RTF 0.080 on 50 FLEURS-ru clips; the larger multilingual card, slower on CPU.": "Sber GigaAM Multilingual v2 в половинной точности, 21 язык с пунктуацией. Замер: 3,1% WER, RTF 0,080 на 50 клипах FLEURS-ru; более крупная мультиязычная карточка, на CPU медленнее."
+  "Sber GigaAM Multilingual v2 in half precision, 21 languages with punctuation. Measured 3.1% WER, RTF 0.080 on 50 FLEURS-ru clips; the larger multilingual card, slower on CPU.": "Sber GigaAM Multilingual v2 в половинной точности, 21 язык с пунктуацией. Замер: 3,1% WER, RTF 0,080 на 50 клипах FLEURS-ru; более крупная мультиязычная карточка, на CPU медленнее.",
+  "VAD models": "VAD-модели",
+  "Cuts silence before transcription. Selecting one turns silence skipping on; it downloads on first use.": "Вырезает тишину перед распознаванием. При выборе пропуск тишины включается; модель скачивается при первом использовании.",
+  "Use": "Использовать",
+  "Downloaded": "Скачана",
+  "The VAD model could not be switched": "Не удалось переключить VAD-модель",
+  "Public model files": "Публичные файлы модели"
 }
