@@ -425,6 +425,11 @@ were measured on the public FLEURS ru test split on CPU: INT8 on the first
 100 clips (18.9 minutes, 1931 words) gave 2.9% WER and RTF 0.032; FP16 on the
 first 50 clips (10.4 minutes) gave 3.1% WER and RTF 0.080.
 
+The English-only Parakeet cards, `whisper-base`, `canary-1b-v2`, `t-one`,
+`gigaam-v2`, the GigaAM v3 pair, `gigaam-multilingual-large-ctc`, `vosk-ru`
+and `parakeet-tdt-v3` are hidden from the Models catalogue; they stay in the
+registry so existing configurations and history rows keep resolving.
+
 Sorted by measured WER, so the ranking is the argument. Three things that
 number does not say on its own:
 

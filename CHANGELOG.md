@@ -7,6 +7,18 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.57 - 2026-12-18
+
+### Changed
+
+- The Models catalogue now hides thirteen obsolete or weak cards:
+  `parakeet-ctc-0.6b`, `parakeet-tdt-v2`, `parakeet-rnnt-0.6b`,
+  `whisper-base`, `whisper-large-v3-turbo`, `canary-1b-v2`, `t-one`,
+  `gigaam-v2`, `gigaam-v3-ctc`, `gigaam-v3-rnnt`,
+  `gigaam-multilingual-large-ctc`, `vosk-ru` and `parakeet-tdt-v3`.
+  They remain resolvable for existing configs and history, while the
+  catalogue shows the twelve useful speech cards plus the VAD detectors.
+
 ## 0.2.56 - 2026-12-18
 
 ### Changed

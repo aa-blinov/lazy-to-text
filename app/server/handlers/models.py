@@ -362,9 +362,9 @@ def _publish(rt: Any) -> Dict[str, Any]:
 @method("models.list")
 def list_models(rt: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     """Every card in catalogue order, with the live state next to it."""
-    from app.model_mapping import MODELS, display_order
+    from app.model_mapping import display_order, visible_models
 
-    ordered = display_order(MODELS)
+    ordered = display_order(visible_models())
     cards = []
     for info in ordered:
         card = _card(info, _siblings(info))

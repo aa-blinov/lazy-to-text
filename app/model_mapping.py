@@ -273,6 +273,34 @@ def measurement_for(alias: str) -> Tuple[float, str]:
     return MEASURED.get(alias, (0.0, ""))
 
 
+#: Obsolete or clearly weak cards hidden from the Models catalogue.
+#: They stay in the registry so an old config or history row naming one
+#: still resolves, but new users only see the useful lineup.
+HIDDEN_ALIASES: frozenset[str] = frozenset({
+    # English-only Parakeet cards: 120%+ WER on Russian, transliteration.
+    "parakeet-ctc-0.6b",
+    "parakeet-tdt-v2",
+    "parakeet-rnnt-0.6b",
+    # Weak or slow cards and superseded duplicates.
+    "whisper-base",
+    "whisper-large-v3-turbo",
+    "canary-1b-v2",
+    "t-one",
+    "gigaam-v2",
+    "gigaam-v3-ctc",
+    "gigaam-v3-rnnt",
+    "gigaam-multilingual-large-ctc",
+    "vosk-ru",
+    "parakeet-tdt-v3",
+})
+
+
+def visible_models(models=None) -> List[ModelInfo]:
+    """The cards the Models catalogue shows, without hidden legacy cards."""
+    source = tuple(models) if models is not None else MODELS
+    return [m for m in source if m.alias not in HIDDEN_ALIASES]
+
+
 MODELS: Tuple[ModelInfo, ...] = (
     # ---- Whisper Turbo (large-v3 distilled, multilingual) ------------------
     # Re-measured 2026-10-05 on the Golos test split (400 clips, 370 of

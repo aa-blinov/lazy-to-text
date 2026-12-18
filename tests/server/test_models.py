@@ -139,10 +139,13 @@ def test_the_catalogue_carries_every_card_field_in_display_order(disk):
 
     result = models.list_models(rt, {})
 
-    # Twenty-five speech models, then the diarization model as a card of its own.
+    # Twelve visible speech models, then the diarization model as a card of its own.
     assert result["models"][-1]["kind"] == "diarization"
     cards = result["models"][:-1]
-    assert len(cards) == 25
+    assert len(cards) == 12
+    from app.model_mapping import HIDDEN_ALIASES
+
+    assert not ({c["alias"] for c in cards} & HIDDEN_ALIASES)
     assert cards[0]["recommended"] is True
     assert cards[0]["alias"] == "orukeet"
     rest = [c["size_mb"] for c in cards[1:]]
@@ -191,10 +194,10 @@ def test_an_unmeasured_model_renders_blank_rather_than_zero(disk, monkeypatch):
 def test_only_the_engines_with_knobs_carry_an_inference_panel(disk):
     kinds = {c["alias"]: c["inference"]["kind"] for c in models.list_models(_rt(), {})["models"]}
 
-    assert kinds["whisper-base"] == "whisper"
-    assert kinds["parakeet-tdt-v3"] == "parakeet"
-    assert kinds["gigaam-v3-ctc"] is None
-    assert kinds["vosk-ru"] is None
+    assert kinds["orukeet"] == "parakeet"
+    assert kinds["fastconformer-ru"] == "parakeet"
+    assert kinds["gigaam-v4-e2e-ctc"] is None
+    assert kinds["vosk-ru-small"] is None
 
 
 def test_active_is_the_configured_model_only_while_it_is_on_disk(disk):
