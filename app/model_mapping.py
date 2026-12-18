@@ -233,11 +233,11 @@ MEASURED: dict[str, Tuple[float, str]] = {
     "gigaam-v3-ctc": (7.1, "0.018"),
     "gigaam-v3-rnnt": (7.4, "0.012"),
     "gigaam-v4-e2e-ctc": (5.8, "0.027"),
-    "gigaam-v4-e2e-ctc-int8": (5.8, "0.027"),
-    "gigaam-v4-e2e-ctc-fp16": (5.8, "0.027"),
+    "gigaam-v4-e2e-ctc-int8": (3.9, "0.009"),
+    "gigaam-v4-e2e-ctc-fp16": (3.9, "0.026"),
     "gigaam-v4-e2e-rnnt": (4.9, "0.041"),
-    "gigaam-v4-e2e-rnnt-int8": (4.9, "0.041"),
-    "gigaam-v4-e2e-rnnt-fp16": (4.9, "0.041"),
+    "gigaam-v4-e2e-rnnt-int8": (3.6, "0.015"),
+    "gigaam-v4-e2e-rnnt-fp16": (3.5, "0.028"),
     "gigaam-multilingual-v2-int8": (2.9, "0.032"),
     "gigaam-multilingual-v2-fp16": (3.1, "0.080"),
     "orukeet": (7.8, "0.028"),
@@ -500,8 +500,9 @@ MODELS: Tuple[ModelInfo, ...] = (
         languages="Russian, English",
         description=mark(
             "ModelInfo",
-            "Sber GigaAM v4 CTC quantized to INT8. Measured 5.8% WER and RTF 0.027 "
-            "on 400 Golos clips for the same graph; punctuated output in a 239 MB download.",
+            "Sber GigaAM v4 CTC quantized to INT8. Measured 3.9% WER and RTF 0.009 "
+            "on 100 FLEURS-ru clips; punctuated output in a 239 MB download, about 2.6x "
+            "faster than full precision on CPU.",
         ),
         compute_type="int8",
         family="GigaAM",
@@ -518,8 +519,8 @@ MODELS: Tuple[ModelInfo, ...] = (
         languages="Russian, English",
         description=mark(
             "ModelInfo",
-            "Sber GigaAM v4 CTC in half precision. Measured 5.8% WER and RTF 0.027 "
-            "on 400 Golos clips for the same graph; punctuated output in a 452 MB download.",
+            "Sber GigaAM v4 CTC in half precision. Measured 3.9% WER and RTF 0.026 "
+            "on 100 FLEURS-ru clips; punctuated output in a 452 MB download.",
         ),
         compute_type="fp16",
         family="GigaAM",
@@ -536,8 +537,9 @@ MODELS: Tuple[ModelInfo, ...] = (
         languages="Russian, English",
         description=mark(
             "ModelInfo",
-            "Sber GigaAM v4 RNN-T quantized to INT8. Measured 4.9% WER and RTF 0.041 "
-            "on 400 Golos clips for the same graph; the accurate head in a 241 MB download.",
+            "Sber GigaAM v4 RNN-T quantized to INT8. Measured 3.6% WER and RTF 0.015 "
+            "on 100 FLEURS-ru clips; the accurate head in a 241 MB download, about 2.3x "
+            "faster than full precision on CPU.",
         ),
         compute_type="int8",
         family="GigaAM",
@@ -554,8 +556,8 @@ MODELS: Tuple[ModelInfo, ...] = (
         languages="Russian, English",
         description=mark(
             "ModelInfo",
-            "Sber GigaAM v4 RNN-T in half precision. Measured 4.9% WER and RTF 0.041 "
-            "on 400 Golos clips for the same graph; the accurate head in a 459 MB download.",
+            "Sber GigaAM v4 RNN-T in half precision. Measured 3.5% WER and RTF 0.028 "
+            "on 100 FLEURS-ru clips; the accurate head in a 459 MB download.",
         ),
         compute_type="fp16",
         family="GigaAM",

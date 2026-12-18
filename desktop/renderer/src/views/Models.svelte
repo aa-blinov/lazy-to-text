@@ -191,7 +191,7 @@
       <Select label={$t('Filter by family')} options={familyOptions} bind:value={family} />
       <Select class="w-72 max-w-full" label={$t('Sort models')} options={sortOptions} bind:value={sort} />
       <span class="ml-auto">
-        <Button variant="quiet" on:click={() => (drawer = true)}>{$t('Storage')}</Button>
+        <Button variant="secondary" size="sm" on:click={() => (drawer = true)}>{$t('Storage')}</Button>
       </span>
     </div>
   </div>

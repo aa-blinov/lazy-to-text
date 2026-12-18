@@ -381,14 +381,14 @@ a tie.
 | `vosk-ru` | `alphacep/vosk-model-ru` | 69 MB | 4.7% | 0.007 | RU only |
 | `fastconformer-ru` | `istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx` | 130 MB | 4.9% | 0.009 | RU only |
 | `gigaam-v4-e2e-rnnt` | `istupakov/gigaam-v4-onnx` | 903 MB | 4.9% | 0.041 | ru/en |
-| `gigaam-v4-e2e-rnnt-fp16` | `istupakov/gigaam-v4-onnx` | 459 MB | 4.9% | 0.041 | ru/en |
-| `gigaam-v4-e2e-rnnt-int8` | `istupakov/gigaam-v4-onnx` | 241 MB | 4.9% | 0.041 | ru/en |
+| `gigaam-v4-e2e-rnnt-fp16` | `istupakov/gigaam-v4-onnx` | 459 MB | 3.5% | 0.028 | ru/en |
+| `gigaam-v4-e2e-rnnt-int8` | `istupakov/gigaam-v4-onnx` | 241 MB | 3.6% | 0.015 | ru/en |
 | `parakeet-tdt-v3` | `istupakov/parakeet-tdt-0.6b-v3-onnx` | 2.4 GB | 5.0% | 0.020 | 25 langs |
 | `gigaam-multilingual-v2-fp16` | `istupakov/gigaam-multilingual-v2-onnx` | 1.5 GB | 3.1% | 0.080 | 21 langs |
 | `gigaam-multilingual-v2-int8` | `istupakov/gigaam-multilingual-v2-onnx` | 767 MB | 2.9% | 0.032 | 21 langs |
 | `gigaam-v4-e2e-ctc` | `istupakov/gigaam-v4-onnx` | 897 MB | 5.8% | 0.027 | ru/en |
-| `gigaam-v4-e2e-ctc-fp16` | `istupakov/gigaam-v4-onnx` | 452 MB | 5.8% | 0.027 | ru/en |
-| `gigaam-v4-e2e-ctc-int8` | `istupakov/gigaam-v4-onnx` | 239 MB | 5.8% | 0.027 | ru/en |
+| `gigaam-v4-e2e-ctc-fp16` | `istupakov/gigaam-v4-onnx` | 452 MB | 3.9% | 0.026 | ru/en |
+| `gigaam-v4-e2e-ctc-int8` | `istupakov/gigaam-v4-onnx` | 239 MB | 3.9% | 0.009 | ru/en |
 | `gigaam-multilingual-ctc` | `istupakov/gigaam-multilingual-ctc-onnx` | 214 MB | 6.2% | 0.026 | ru/kk/ky/uz/en |
 | `gigaam-v3-ctc` | `istupakov/gigaam-v3-onnx` | 845 MB | 7.1% | 0.018 | RU only |
 | `gigaam-v3-rnnt` | `istupakov/gigaam-v3-onnx` | 851 MB | 7.4% | 0.012 | RU only |
@@ -415,8 +415,12 @@ that draw as a control, gives 7.1%, the figure in the table, so the two draws
 agree on scale. The RTF of the v4 rows was taken on a different machine state
 from the other rows, and the v3 control ran at 0.029 there against 0.018 in the
 table; read the v4 speed as a relative figure until it is re-measured on the
-reference machine. The INT8 and FP16 variants keep the same decoder graph and
-measurement as their full precision card. The two GigaAM Multilingual v2 cards
+reference machine. On the same first 100 FLEURS-ru clips (1931 reference words),
+the quantized GigaAM v4 variants were measured separately: CTC INT8 3.9% at
+RTF 0.009, CTC FP16 3.9% at 0.026, RNN-T INT8 3.6% at 0.015 and RNN-T FP16
+3.5% at 0.028. Their full-precision siblings scored 3.9% at 0.024 (CTC) and
+3.4% at 0.035 (RNN-T) on that sample, so the quality is within or near sampling
+noise while INT8 is roughly 2-3x faster on CPU. The two GigaAM Multilingual v2 cards
 were measured on the public FLEURS ru test split on CPU: INT8 on the first
 100 clips (18.9 minutes, 1931 words) gave 2.9% WER and RTF 0.032; FP16 on the
 first 50 clips (10.4 minutes) gave 3.1% WER and RTF 0.080.

@@ -449,10 +449,6 @@
   "GigaAM v4 RNN-T FP16 (Russian, punctuated)": "GigaAM v4 RNN-T FP16 (русский, с пунктуацией)",
   "GigaAM Multilingual v2 INT8 (21 languages)": "GigaAM Multilingual v2 INT8 (21 язык)",
   "GigaAM Multilingual v2 FP16 (21 languages)": "GigaAM Multilingual v2 FP16 (21 язык)",
-  "Sber GigaAM v4 CTC quantized to INT8. Measured 5.8% WER and RTF 0.027 on 400 Golos clips for the same graph; punctuated output in a 239 MB download.": "Sber GigaAM v4 CTC, квантованная в INT8. Замер: 5,8% WER и RTF 0,027 на 400 клипах Golos для того же графа; текст с пунктуацией, загрузка 239 МБ.",
-  "Sber GigaAM v4 CTC in half precision. Measured 5.8% WER and RTF 0.027 on 400 Golos clips for the same graph; punctuated output in a 452 MB download.": "Sber GigaAM v4 CTC в половинной точности. Замер: 5,8% WER и RTF 0,027 на 400 клипах Golos для того же графа; текст с пунктуацией, загрузка 452 МБ.",
-  "Sber GigaAM v4 RNN-T quantized to INT8. Measured 4.9% WER and RTF 0.041 on 400 Golos clips for the same graph; the accurate head in a 241 MB download.": "Sber GigaAM v4 RNN-T, квантованная в INT8. Замер: 4,9% WER и RTF 0,041 на 400 клипах Golos для того же графа; точная голова, загрузка 241 МБ.",
-  "Sber GigaAM v4 RNN-T in half precision. Measured 4.9% WER and RTF 0.041 on 400 Golos clips for the same graph; the accurate head in a 459 MB download.": "Sber GigaAM v4 RNN-T в половинной точности. Замер: 4,9% WER и RTF 0,041 на 400 клипах Golos для того же графа; точная голова, загрузка 459 МБ.",
   "Sber GigaAM Multilingual v2 quantized to INT8, 21 languages with punctuation. Measured 2.9% WER, RTF 0.032 on 100 FLEURS-ru clips; the compact multilingual card.": "Sber GigaAM Multilingual v2, квантованная в INT8, 21 язык с пунктуацией. Замер: 2,9% WER, RTF 0,032 на 100 клипах FLEURS-ru; компактная мультиязычная карточка.",
   "Sber GigaAM Multilingual v2 in half precision, 21 languages with punctuation. Measured 3.1% WER, RTF 0.080 on 50 FLEURS-ru clips; the larger multilingual card, slower on CPU.": "Sber GigaAM Multilingual v2 в половинной точности, 21 язык с пунктуацией. Замер: 3,1% WER, RTF 0,080 на 50 клипах FLEURS-ru; более крупная мультиязычная карточка, на CPU медленнее.",
   "VAD models": "VAD-модели",
@@ -465,5 +461,9 @@
   "GigaAM VAD from Sber: a detector paired with the GigaAM Russian speech family.": "GigaAM VAD от Сбера: детектор из семейства русскоязычных речевых моделей GigaAM.",
   "FireRed VAD: a compact detector from the FireRed team for speech and silence segmentation.": "FireRed VAD: компактный детектор речи и тишины от команды FireRed.",
   "TEN VAD: the smallest detector in the catalogue, fitting in less than half a megabyte.": "TEN VAD: самый маленький детектор в каталоге, меньше половины мегабайта.",
-  "NVIDIA NeMo MarbleNet VAD: a lightweight speech detector from the NeMo toolkit.": "NVIDIA NeMo MarbleNet VAD: лёгкий детектор речи из набора NeMo."
+  "NVIDIA NeMo MarbleNet VAD: a lightweight speech detector from the NeMo toolkit.": "NVIDIA NeMo MarbleNet VAD: лёгкий детектор речи из набора NeMo.",
+  "Sber GigaAM v4 CTC quantized to INT8. Measured 3.9% WER and RTF 0.009 on 100 FLEURS-ru clips; punctuated output in a 239 MB download, about 2.6x faster than full precision on CPU.": "Sber GigaAM v4 CTC, квантованная в INT8. Замер: 3,9% WER и RTF 0,009 на 100 клипах FLEURS-ru; текст с пунктуацией, загрузка 239 МБ, примерно в 2,6 раза быстрее полной точности на CPU.",
+  "Sber GigaAM v4 CTC in half precision. Measured 3.9% WER and RTF 0.026 on 100 FLEURS-ru clips; punctuated output in a 452 MB download.": "Sber GigaAM v4 CTC в половинной точности. Замер: 3,9% WER и RTF 0,026 на 100 клипах FLEURS-ru; текст с пунктуацией, загрузка 452 МБ.",
+  "Sber GigaAM v4 RNN-T quantized to INT8. Measured 3.6% WER and RTF 0.015 on 100 FLEURS-ru clips; the accurate head in a 241 MB download, about 2.3x faster than full precision on CPU.": "Sber GigaAM v4 RNN-T, квантованная в INT8. Замер: 3,6% WER и RTF 0,015 на 100 клипах FLEURS-ru; точная голова, загрузка 241 МБ, примерно в 2,3 раза быстрее полной точности на CPU.",
+  "Sber GigaAM v4 RNN-T in half precision. Measured 3.5% WER and RTF 0.028 on 100 FLEURS-ru clips; the accurate head in a 459 MB download.": "Sber GigaAM v4 RNN-T в половинной точности. Замер: 3,5% WER и RTF 0,028 на 100 клипах FLEURS-ru; точная голова, загрузка 459 МБ."
 }

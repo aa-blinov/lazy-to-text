@@ -7,6 +7,21 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.56 - 2026-12-18
+
+### Changed
+
+- The GigaAM v4 INT8 and FP16 cards now quote their own measurements on 100
+  FLEURS-ru clips instead of repeating the full-precision Golos figures: CTC
+  INT8/FP16 3.9% WER at RTF 0.009/0.026, RNN-T INT8 3.6% WER at 0.015, RNN-T
+  FP16 3.5% WER at 0.028. INT8 is roughly 2-3x faster on CPU and the quality
+  difference is small (RNN-T 3.6/3.5 against 3.4 for FP32 on the same sample).
+
+### Fixed
+
+- The Storage control on the Models page is now a normal bordered secondary
+  button instead of a quiet text link.
+
 ## 0.2.55 - 2026-12-18
 
 ### Changed
