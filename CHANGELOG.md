@@ -7,6 +7,16 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.53 - 2026-12-18
+
+### Fixed
+
+- File transcription with speaker diarization failed after the onnx-asr
+  0.13.0 update (`'VadAdapter' object has no attribute '_encode'`). The
+  diarizer now runs the pyannote segmentation graph directly with the same
+  window geometry and overlap blending, keeping the powerset speaker classes
+  that the library's new speech-only VAD wrapper no longer exposes.
+
 ## 0.2.52 - 2026-12-18
 
 ### Fixed

@@ -287,20 +287,18 @@ class Diarizer:
         # CPU only: on Apple Silicon the CoreML path split these graphs into many
         # subgraphs and ran slower than plain CPU, so the accelerator is not worth it.
         providers = ["CPUExecutionProvider"]
-        # pyannote segmentation: loaded through onnx_asr so its powerset decoding
-        # (and the window re-ordering that keeps local speaker order stable) is
-        # the same code the library ships and tests.
-        import onnx_asr
         from onnx_asr.preprocessors.numpy_preprocessor import KaldiPreprocessorNumpy
 
+        # Run the pyannote graph directly: onnx-asr 0.13's VAD wrapper reduces
+        # the powerset head to speech-only probabilities, and diarization needs
+        # the local speaker classes to know where one speaker stops and the next
+        # starts. The window geometry below mirrors that wrapper.
+        segmentation_file = next(self.segmentation_dir.rglob("model.onnx"))
         segmentation_options = ort.SessionOptions()
         segmentation_options.intra_op_num_threads = threads
         segmentation_options.inter_op_num_threads = 1
-        self._vad = onnx_asr.load_vad(
-            "onnx-community/pyannote-segmentation-3.0",
-            path=self.segmentation_dir,
-            providers=providers,
-            sess_options=segmentation_options,
+        self._segmentation = ort.InferenceSession(
+            str(segmentation_file), segmentation_options, providers=providers,
         )
         self._fbank = KaldiPreprocessorNumpy("wespeaker")
         options = ort.SessionOptions()
@@ -312,28 +310,86 @@ class Diarizer:
     def _frames(
         self, samples: np.ndarray, progress: Callable[[float], None] | None = None,
     ) -> list[tuple[int, int]]:
-        """Per-frame (sample position, local speaker) — ``-1`` for silence.
+        """Per-frame (sample position, local speaker) - ``-1`` for silence.
 
         ``progress`` hears how much of the recording has been looked at, 0 to 1."""
         waveform = samples[None, :].astype(np.float32)
+        total_samples = waveform.shape[1]
+        if total_samples == 0:
+            return []
         window = int(_WINDOW_SECONDS * SAMPLE_RATE)
-        overlap = int(_OVERLAP_SECONDS * SAMPLE_RATE)
-        # The segmentation model windows in fixed 10 s frames, so an input
-        # shorter than one window has to be padded (with silence) or the
-        # sliding-window view is larger than the array and raises. A short clip
-        # is single-speaker in practice; padding keeps it on the normal path.
-        if waveform.shape[1] < window:
-            waveform = np.pad(waveform, ((0, 0), (0, window - waveform.shape[1])))
-        encoded = self._vad._encode(waveform, window, overlap)
+        hop_frames = int(_OVERLAP_SECONDS * SAMPLE_RATE) // _STRIDE
+        hop = hop_frames * _STRIDE
+        offset = _RECEPTIVE_FIELD // 2
+        model_frames = (window - _RECEPTIVE_FIELD) // _STRIDE + 1
+        frames_count = (window - offset + _STRIDE - 1) // _STRIDE
+        tail_frames = frames_count - model_frames
+        overlap_frames = frames_count - hop_frames
+        weights = np.pad(np.hamming(model_frames), (0, tail_frames))
+        blend = weights[:overlap_frames] / (
+            weights[hop_frames:] + weights[:overlap_frames]
+        )
+
+        def predict(chunk: np.ndarray) -> np.ndarray:
+            (logits,) = self._segmentation.run(
+                ["logits"], {"input_values": chunk[:, None, :]},
+            )
+            probabilities = np.exp(logits[0]).astype(np.float32)
+            # Powerset classes: no-speech, spk1, spk2, spk3, spk1+2,
+            # spk1+3, spk2+3. Fold the overlapping classes into their
+            # speakers so argmax over 1..3 names the local speaker.
+            merged = np.empty((probabilities.shape[0], 4), dtype=np.float32)
+            merged[:, 0] = probabilities[:, 0]
+            merged[:, 1] = probabilities[:, 1] + probabilities[:, 4] + probabilities[:, 5]
+            merged[:, 2] = probabilities[:, 2] + probabilities[:, 4] + probabilities[:, 6]
+            merged[:, 3] = probabilities[:, 3] + probabilities[:, 5] + probabilities[:, 6]
+            return np.pad(merged, ((0, tail_frames), (0, 0)), mode="edge")
+
+        starts: list[int] = []
+        start = 0
+        last_end = 0
+        while start + window <= total_samples:
+            starts.append(start)
+            last_end = start + window
+            start += hop
+        if total_samples > last_end:
+            starts.append(start)
+
         frames: list[tuple[int, int]] = []
-        total = max(1, waveform.shape[1])
-        for begin, block in self._vad._decode((batch[0] for batch in encoded), window, overlap):
+        pending: np.ndarray | None = None
+        pending_start = 0
+        previous_end = 0
+
+        def append_chunk(chunk_start: int, block: np.ndarray) -> None:
             if progress is not None:
-                progress(min(1.0, begin / total))
-            for index, row in enumerate(block):
-                position = begin + (index - 1) * _STRIDE + _RECEPTIVE_FIELD + _OFFSET
+                progress(min(1.0, chunk_start / total_samples))
+            valid = (total_samples - chunk_start + _STRIDE - 1) // _STRIDE
+            for index, row in enumerate(block[:max(0, valid)]):
+                position = chunk_start + index * _STRIDE
                 speaker = -1 if row[0] >= _SPEECH_THRESHOLD else int(np.argmax(row[1:4]))
                 frames.append((position, speaker))
+
+        for window_start in starts:
+            chunk = waveform[:, window_start:window_start + window]
+            if chunk.shape[1] < window:
+                chunk = np.pad(chunk, ((0, 0), (0, window - chunk.shape[1])))
+            probabilities = predict(chunk)
+            if pending is not None:
+                if total_samples > previous_end:
+                    probabilities[:overlap_frames] = (
+                        pending * (1 - blend[:, None])
+                        + probabilities[:overlap_frames] * blend[:, None]
+                    )
+                else:
+                    probabilities[:overlap_frames] = pending
+            chunk_start = window_start + offset
+            append_chunk(chunk_start, probabilities[:hop_frames])
+            pending = probabilities[hop_frames:]
+            pending_start = window_start + hop + offset
+            previous_end = window_start + window
+
+        if pending is not None:
+            append_chunk(pending_start, pending)
         return frames
 
     def _turns(

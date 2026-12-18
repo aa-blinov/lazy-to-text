@@ -112,6 +112,30 @@ def test_short_turns_borrow_the_speaker_of_the_nearest_long_one():
     assert [t.speaker for t in d._borrow_short_turns(short, anchors)] == [0, 1]
 
 
+def test_frames_read_local_speaker_classes_from_the_segmentation_graph():
+    """onnx-asr 0.13's VAD wrapper yields speech-only probabilities; the
+    diarizer runs the graph itself so the powerset speaker classes survive."""
+    class _Session:
+        def run(self, names, feeds):
+            assert names == ["logits"]
+            logits = np.full((1, 589, 7), -20.0, dtype=np.float32)
+            logits[0, :100, 0] = 0.0
+            logits[0, 100:300, 1] = 0.0
+            logits[0, 300:500, 2] = 0.0
+            logits[0, 500:, 0] = 0.0
+            return [logits]
+
+    diarizer = d.Diarizer.__new__(d.Diarizer)
+    diarizer._segmentation = _Session()
+
+    frames = diarizer._frames(np.zeros(d.SAMPLE_RATE * 10, dtype=np.float32))
+
+    speakers = {speaker for _, speaker in frames}
+    assert {0, 1, -1} <= speakers
+    assert frames == sorted(frames, key=lambda item: item[0])
+    assert frames[-1][0] <= d.SAMPLE_RATE * 10
+
+
 def test_a_recording_too_short_to_hold_a_frame_has_no_turns(tmp_path):
     diarizer = d.Diarizer.__new__(d.Diarizer)
     import threading
