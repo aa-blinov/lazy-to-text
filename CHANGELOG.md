@@ -7,6 +7,14 @@ traps that cost a rebuild are recorded in [AGENTS.md](AGENTS.md), not here.
 Release assets and their exact sizes are on the
 [release page](https://github.com/aa-blinov/lazy-to-text/releases).
 
+## 0.2.55 - 2026-12-18
+
+### Changed
+
+- Each VAD card in the Models catalogue now carries a short description of
+  its detector, so Silero, GigaAM VAD, FireRed VAD, TEN VAD and MarbleNet VAD
+  can be told apart before picking one.
+
 ## 0.2.54 - 2026-12-18
 
 ### Added

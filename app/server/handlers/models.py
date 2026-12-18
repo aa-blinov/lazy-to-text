@@ -310,6 +310,7 @@ def _vad_cards(rt: Any) -> List[Dict[str, Any]]:
         out.append({
             "id": spec.id,
             "label": spec.label,
+            "description": spec.description,
             "canonical": spec.repo,
             "size_mb": round(size / (1024 * 1024), 1) if size else 0,
             "cached": complete_snapshot(spec.repo) is not None,

@@ -11,20 +11,58 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Tuple
 
+from app.translation_mark import mark
+
 
 @dataclass(frozen=True)
 class VadModel:
     id: str
     repo: str
     label: str
+    description: str
 
 
 VAD_MODELS: Tuple[VadModel, ...] = (
-    VadModel("silero", "istupakov/silero-vad-onnx", "Silero VAD"),
-    VadModel("gigaam-vad", "istupakov/gigaam-vad-onnx", "GigaAM VAD"),
-    VadModel("firered-vad", "istupakov/firered-vad-onnx", "FireRed VAD"),
-    VadModel("ten-vad", "istupakov/ten-vad-onnx", "TEN VAD"),
-    VadModel("nemo-marblenet-vad", "istupakov/marblenet-vad-onnx", "MarbleNet VAD"),
+    VadModel(
+        "silero", "istupakov/silero-vad-onnx", "Silero VAD",
+        mark(
+            "VadModel",
+            "Silero VAD, the default detector: small, fast on CPU and widely "
+            "used for spotting speech in any recording.",
+        ),
+    ),
+    VadModel(
+        "gigaam-vad", "istupakov/gigaam-vad-onnx", "GigaAM VAD",
+        mark(
+            "VadModel",
+            "GigaAM VAD from Sber: a detector paired with the GigaAM Russian "
+            "speech family.",
+        ),
+    ),
+    VadModel(
+        "firered-vad", "istupakov/firered-vad-onnx", "FireRed VAD",
+        mark(
+            "VadModel",
+            "FireRed VAD: a compact detector from the FireRed team for speech "
+            "and silence segmentation.",
+        ),
+    ),
+    VadModel(
+        "ten-vad", "istupakov/ten-vad-onnx", "TEN VAD",
+        mark(
+            "VadModel",
+            "TEN VAD: the smallest detector in the catalogue, fitting in less "
+            "than half a megabyte.",
+        ),
+    ),
+    VadModel(
+        "nemo-marblenet-vad", "istupakov/marblenet-vad-onnx", "MarbleNet VAD",
+        mark(
+            "VadModel",
+            "NVIDIA NeMo MarbleNet VAD: a lightweight speech detector from the "
+            "NeMo toolkit.",
+        ),
+    ),
 )
 
 VAD_MODEL_IDS = tuple(model.id for model in VAD_MODELS)

@@ -215,6 +215,7 @@
               {/if}
             </div>
             <p class="text-xs text-ink-soft">{formatSize(vad.size_mb)}</p>
+            <p class="line-clamp-3 text-sm text-ink-soft" title={$t(vad.description)}>{$t(vad.description)}</p>
             <div class="mt-auto flex items-center gap-3 pt-1">
               <a
                 href={vad.url}

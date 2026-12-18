@@ -460,5 +460,10 @@
   "Use": "Использовать",
   "Downloaded": "Скачана",
   "The VAD model could not be switched": "Не удалось переключить VAD-модель",
-  "Public model files": "Публичные файлы модели"
+  "Public model files": "Публичные файлы модели",
+  "Silero VAD, the default detector: small, fast on CPU and widely used for spotting speech in any recording.": "Silero VAD, детектор по умолчанию: небольшой, быстро работает на CPU и широко используется для поиска речи в записях.",
+  "GigaAM VAD from Sber: a detector paired with the GigaAM Russian speech family.": "GigaAM VAD от Сбера: детектор из семейства русскоязычных речевых моделей GigaAM.",
+  "FireRed VAD: a compact detector from the FireRed team for speech and silence segmentation.": "FireRed VAD: компактный детектор речи и тишины от команды FireRed.",
+  "TEN VAD: the smallest detector in the catalogue, fitting in less than half a megabyte.": "TEN VAD: самый маленький детектор в каталоге, меньше половины мегабайта.",
+  "NVIDIA NeMo MarbleNet VAD: a lightweight speech detector from the NeMo toolkit.": "NVIDIA NeMo MarbleNet VAD: лёгкий детектор речи из набора NeMo."
 }
